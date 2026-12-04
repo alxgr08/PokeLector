@@ -52,19 +52,49 @@ export async function invitationsFor(userId: number): Promise<LockeRow[]> {
   );
 }
 
-export async function createLocke(userId: number, name: unknown, max: unknown): Promise<{ id: number } | string> {
-  const title = typeof name === "string" ? name.trim() : "";
-  if (title.length < 3 || title.length > 40) return "El nombre del Nuzlocke debe tener de 3 a 40 caracteres.";
+export const MAX_OWNED = 2;
+
+function checkName(name: unknown): string | { title: string } {
+  const title = typeof name === "string" ? name.trim().replace(/\s+/g, " ") : "";
+  return title.length < 3 || title.length > 40 ? "El nombre del Nuzlocke debe tener de 3 a 40 caracteres." : { title };
+}
+
+const taken = (title: string) => `Ya existe un Nuzlocke llamado «${title}». Elige otro nombre.`;
+
+// Crea el Nuzlocke con nombre único. Cada jugador puede crear 2, salvo el administrador.
+export async function createLocke(user: { id: number; isAdmin: boolean }, name: unknown, max: unknown): Promise<{ id: number } | string> {
+  const checked = checkName(name);
+  if (typeof checked === "string") return checked;
+  const { title } = checked;
   if (typeof max !== "number" || !Number.isInteger(max) || max < 1 || max > 4) return "Un Nuzlocke admite de 1 a 4 jugadores.";
-  // Un doble clic no crea dos Nuzlockes iguales.
-  const [recent] = await sql<{ id: number }>(
-    "SELECT id FROM lockes WHERE owner_id = $1 AND name = $2 AND created_at > now() - interval '1 minute' LIMIT 1",
-    [userId, title],
+  const [same] = await sql<{ id: number; owner_id: number; recent: boolean }>(
+    "SELECT id, owner_id, created_at > now() - interval '1 minute' AS recent FROM lockes WHERE lower(name) = lower($1)",
+    [title],
   );
-  if (recent) return { id: recent.id };
-  const [locke] = await sql<{ id: number }>("INSERT INTO lockes (name, owner_id, max_players) VALUES ($1, $2, $3) RETURNING id", [title, userId, max]);
-  await sql("INSERT INTO locke_members (locke_id, user_id) VALUES ($1, $2)", [locke.id, userId]);
+  // Un doble clic devuelve el que se acaba de crear en vez de fallar.
+  if (same) return same.owner_id === user.id && same.recent ? { id: same.id } : taken(title);
+  if (!user.isAdmin) {
+    const [owned] = await sql<{ total: number }>("SELECT count(*)::int AS total FROM lockes WHERE owner_id = $1", [user.id]);
+    if (owned.total >= MAX_OWNED) return `Puedes crear como máximo ${MAX_OWNED} Nuzlockes. Borra uno para crear otro.`;
+  }
+  const [locke] = await sql<{ id: number }>(
+    "INSERT INTO lockes (name, owner_id, max_players) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING id",
+    [title, user.id, max],
+  );
+  if (!locke) return taken(title);
+  await sql("INSERT INTO locke_members (locke_id, user_id) VALUES ($1, $2)", [locke.id, user.id]);
   return { id: locke.id };
+}
+
+export async function renameLocke(id: number, name: unknown, max: number): Promise<string | null> {
+  const checked = checkName(name);
+  if (typeof checked === "string") return checked;
+  const rows = await sql(
+    `UPDATE lockes SET name = $2, max_players = $3 WHERE id = $1
+     AND NOT EXISTS (SELECT 1 FROM lockes o WHERE lower(o.name) = lower($2) AND o.id <> $1) RETURNING id`,
+    [id, checked.title, max],
+  ).catch(() => []);
+  return rows.length ? null : taken(checked.title);
 }
 
 // Nuzlocke al que el programa envía datos: el jugador debe ser miembro.

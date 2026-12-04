@@ -1,6 +1,6 @@
 import { currentUser, fail, json, readBody, type User } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { addMember, getLocke, isMember, summary, type LockeRow } from "@/lib/lockes";
+import { addMember, getLocke, isMember, renameLocke, summary, type LockeRow } from "@/lib/lockes";
 
 async function load(request: Request, ctx: RouteContext<"/api/lockes/[id]">) {
   const user = await currentUser(request);
@@ -41,13 +41,10 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
   switch (body.action) {
     case "edit": {
       if (!owner) return "Solo el creador puede editar el Nuzlocke.";
-      const name = typeof body.name === "string" ? body.name.trim() : "";
       const max = int(body.maxPlayers);
-      if (name.length < 3 || name.length > 40) return "El nombre del Nuzlocke debe tener de 3 a 40 caracteres.";
       if (!max || max < 1 || max > 4) return "Un Nuzlocke admite de 1 a 4 jugadores.";
       if (max < locke.members) return `Ya hay ${locke.members} jugadores: quita a alguno antes de bajar el máximo.`;
-      await sql("UPDATE lockes SET name = $2, max_players = $3 WHERE id = $1", [locke.id, name, max]);
-      return null;
+      return renameLocke(locke.id, body.name, max);
     }
     case "request": {
       if (member) return "Ya eres miembro.";

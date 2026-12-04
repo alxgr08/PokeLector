@@ -20,6 +20,6 @@ export async function POST(request: Request) {
   const user = await deviceUser(request);
   if (!user) return fail("Token del programa no válido.", 401);
   const body = await readBody(request);
-  const created = await createLocke(user.id, body?.name, body?.maxPlayers);
+  const created = await createLocke(user, body?.name, body?.maxPlayers);
   return typeof created === "string" ? fail(created) : json(created);
 }

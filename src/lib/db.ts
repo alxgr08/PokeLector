@@ -74,9 +74,12 @@ const SCHEMA = [
     live_at TIMESTAMPTZ,
     PRIMARY KEY (locke_id, user_id)
   )`,
+  // Nombres únicos: los repetidos que ya existían conservan el original en el más antiguo y el resto lleva su número.
+  `UPDATE lockes SET name = left(name, 32) || ' #' || id WHERE id NOT IN (SELECT min(id) FROM lockes GROUP BY lower(name))`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS lockes_name_unique ON lockes (lower(name))`,
 ];
 // Súbelo al cambiar SCHEMA: así cada arranque en frío hace una sola consulta en vez de todo el esquema.
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 const cache = globalThis as unknown as { cuadraloqueDb?: Promise<Query> | null };
 

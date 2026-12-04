@@ -24,6 +24,8 @@ function Profile({ me }: { me: Me }) {
   const [lists, setLists] = useState<Lists | null>(null);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
+  const owned = lists?.mine.filter((l) => l.owner === me.user.nick).length ?? 0;
+  const limitReached = !me.user.isAdmin && owned >= 2;
   const load = useCallback(() => api<Lists>("/api/lockes").then(setLists).catch((e: Error) => setError(e.message)), []);
   useEffect(() => { firstLoad<Lists>("/api/lockes").then(setLists).catch((e: Error) => setError(e.message)); }, []);
 
@@ -99,7 +101,13 @@ function Profile({ me }: { me: Me }) {
       </section>
 
       <section className="card">
-        <h2>Crear un Nuzlocke</h2>
+        <div className="row">
+          <h2>Crear un Nuzlocke</h2>
+          {!me.user.isAdmin && <span className="muted small-text">{owned} de 2 creados</span>}
+        </div>
+        {limitReached ? (
+          <p className="muted">Ya creaste 2 Nuzlockes, el máximo por jugador. Borra uno para crear otro.</p>
+        ) : (
         <form action={create} className="inline">
           <label>Nombre<input name="name" required minLength={3} maxLength={40} placeholder="Nuzlocke del sábado" /></label>
           <label>Jugadores
@@ -109,6 +117,8 @@ function Profile({ me }: { me: Me }) {
           </label>
           <button className="primary" disabled={creating}>{creating ? "Creando…" : "Crear"}</button>
         </form>
+        )}
+        <p className="muted small-text">El nombre debe ser único: no puede haber dos Nuzlockes con el mismo nombre.</p>
       </section>
 
       {lists && lists.open.length > 0 && (
