@@ -1,6 +1,7 @@
 import { currentUser, fail, json, readBody, type User } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { addMember, getLocke, isMember, renameLocke, summary, type LockeRow } from "@/lib/lockes";
+import { addEvent, clearEvents } from "@/lib/events";
+import { addMember, getLocke, isMember, summary, type LockeRow } from "@/lib/lockes";
 
 async function load(request: Request, ctx: RouteContext<"/api/lockes/[id]">) {
   const user = await currentUser(request);
@@ -33,18 +34,27 @@ function int(value: unknown) {
   return typeof value === "number" && Number.isInteger(value) ? value : null;
 }
 
+// Añade al jugador y lo anuncia en el foro.
+async function join(lockeId: number, userId: number): Promise<string | null> {
+  if (!(await addMember(lockeId, userId))) return "El Nuzlocke está lleno.";
+  await addEvent(lockeId, userId, "member_join");
+  return null;
+}
+
 async function act(user: User, locke: LockeRow, body: Record<string, unknown>): Promise<string | null> {
   const owner = locke.owner_id === user.id;
   const member = await isMember(locke.id, user.id);
   const target = int(body.userId);
   // El creador administra su Nuzlocke en cualquier momento, también después de empezar.
   switch (body.action) {
+    // El nombre no se cambia: PokeLector y la ROM de cada jugador están ligados a él.
     case "edit": {
       if (!owner) return "Solo el creador puede editar el Nuzlocke.";
       const max = int(body.maxPlayers);
       if (!max || max < 1 || max > 4) return "Un Nuzlocke admite de 1 a 4 jugadores.";
       if (max < locke.members) return `Ya hay ${locke.members} jugadores: quita a alguno antes de bajar el máximo.`;
-      return renameLocke(locke.id, body.name, max);
+      await sql("UPDATE lockes SET max_players = $2 WHERE id = $1", [locke.id, max]);
+      return null;
     }
     case "request": {
       if (member) return "Ya eres miembro.";
@@ -59,7 +69,7 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       if (!invitee) return "No existe ningún jugador con ese nick.";
       if (await isMember(locke.id, invitee.id)) return "Ese jugador ya está en el Nuzlocke.";
       const [existing] = await sql<{ kind: string }>("SELECT kind FROM locke_requests WHERE locke_id = $1 AND user_id = $2", [locke.id, invitee.id]);
-      if (existing?.kind === "request") return (await addMember(locke.id, invitee.id)) ? null : "El Nuzlocke está lleno.";
+      if (existing?.kind === "request") return join(locke.id, invitee.id);
       await sql(`INSERT INTO locke_requests (locke_id, user_id, kind) VALUES ($1, $2, 'invite') ON CONFLICT DO NOTHING`, [locke.id, invitee.id]);
       return null;
     }
@@ -69,7 +79,7 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       const kind = who === user.id ? "invite" : "request";
       const [row] = await sql("SELECT 1 FROM locke_requests WHERE locke_id = $1 AND user_id = $2 AND kind = $3", [locke.id, who, kind]);
       if (!row) return "No hay ninguna solicitud pendiente.";
-      return (await addMember(locke.id, who)) ? null : "El Nuzlocke está lleno.";
+      return join(locke.id, who);
     }
     case "decline": {
       const who = owner && target ? target : user.id;
@@ -79,17 +89,25 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
     case "leave": {
       if (owner) return "El creador no puede salir: borra el Nuzlocke si ya no lo quieres.";
       await sql("DELETE FROM locke_members WHERE locke_id = $1 AND user_id = $2", [locke.id, user.id]);
+      await addEvent(locke.id, user.id, "member_leave");
       return null;
     }
     case "kick": {
       if (!owner || !target || target === user.id) return "Acción no permitida.";
-      await sql("DELETE FROM locke_members WHERE locke_id = $1 AND user_id = $2", [locke.id, target]);
+      const removed = await sql("DELETE FROM locke_members WHERE locke_id = $1 AND user_id = $2 RETURNING user_id", [locke.id, target]);
+      if (removed.length) await addEvent(locke.id, target, "member_leave", { kicked: true });
       return null;
     }
     case "close": {
       if (!owner) return "Solo el creador puede cerrar el Nuzlocke.";
-      await sql("UPDATE lockes SET status = 'closed', started_at = now() WHERE id = $1 AND status = 'open'", [locke.id]);
+      const started = await sql("UPDATE lockes SET status = 'closed', started_at = now() WHERE id = $1 AND status = 'open' RETURNING id", [locke.id]);
       await sql("DELETE FROM locke_requests WHERE locke_id = $1", [locke.id]);
+      if (started.length) await addEvent(locke.id, user.id, "start");
+      return null;
+    }
+    case "clear_events": {
+      if (!owner) return "Solo el creador puede vaciar el historial.";
+      await clearEvents(locke.id);
       return null;
     }
     case "delete": {

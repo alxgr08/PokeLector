@@ -220,6 +220,58 @@ td { padding: 10px 6px; border-top: 1px solid var(--line-soft); }
 .member-team h3 .tinted { text-shadow: none; }
 .member-team { border-left: 3px solid var(--tint, transparent); padding-left: 14px; }
 
+/* Nuzlocke: pestañas, foro, jugadores y configuración */
+.locke-tabs { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.locke-tabs .tabs { flex: 0 1 520px; margin: 0; }
+.tabs-side { display: flex; align-items: center; gap: 12px; }
+.trainer-card.xs { width: 44px; border-radius: 10px; flex: none; }
+.trainer-card.xs .trainer-label { display: none; }
+
+.roster { list-style: none; padding: 0; margin: 0 0 20px; display: flex; gap: 14px; flex-wrap: wrap; }
+.roster li { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.roster small { font-size: 12px; }
+.roster .pill { margin-left: 0; }
+
+.forum .row { margin-bottom: 12px; }
+.chat {
+  min-height: 240px; max-height: min(60vh, 560px); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 12px;
+  border-radius: 14px; background: rgba(0, 0, 0, .28); border: 1px solid var(--line-soft); scroll-behavior: smooth;
+}
+.chat .older { align-self: center; margin-bottom: 6px; font-size: 13px; }
+.chat .empty { margin: auto; text-align: center; max-width: 360px; }
+.msg {
+  display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px;
+  background: rgba(255, 255, 255, .03); border-left: 3px solid var(--tint);
+}
+.msg-avatar { position: relative; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: var(--tint); }
+.msg-avatar img { object-fit: cover; object-position: top; }
+.msg-body { display: grid; gap: 2px; min-width: 0; font-size: 14px; }
+.msg-body time { font-size: 12px; }
+.msg.death { background: rgba(239, 75, 60, .1); border-left-color: var(--red); }
+.msg.death .sprite { filter: grayscale(.6); }
+.msg.game_join .msg-body > span::before { content: "● "; color: var(--ok); }
+.msg.game_leave { opacity: .75; }
+.msg.start { background: rgba(247, 200, 40, .12); border-left-color: var(--accent); }
+.msg.start .msg-body > span { color: var(--accent-2); font-weight: 700; }
+.msg.fresh { animation: flash 2.5s ease-out; }
+
+.card-button { display: block; width: 100%; padding: 0; border: 0; background: none; border-radius: 18px; cursor: pointer; transition: transform .15s; }
+.card-button:hover { transform: translateY(-3px); }
+.card-button.chosen { outline: 3px solid var(--tint); outline-offset: 3px; }
+.members .card-button .trainer-card { width: 100%; }
+.player-detail { margin-top: 20px; border-top: 3px solid var(--tint); }
+.detail-title { margin-top: 22px; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 14px 0 0; }
+.facts div { padding: 12px 14px; border-radius: 12px; background: rgba(0, 0, 0, .2); }
+.facts dt { font-size: 12px; color: var(--muted); }
+.facts dd { margin: 4px 0 0; font-weight: 600; }
+.member-row { display: flex !important; align-items: center; gap: 12px; }
+.member-row > div { display: grid; gap: 3px; }
+.member-row .pill { margin-left: 8px; }
+.setup-actions.start { justify-content: flex-start; margin-top: 14px; }
+.leave { margin-top: 14px; }
+
 /* Tablet */
 @media (max-width: 860px) {
   .shell { padding: 16px 16px 64px; }
@@ -271,6 +323,16 @@ td { padding: 10px 6px; border-top: 1px solid var(--line-soft); }
   .profile-head { gap: 14px; }
   .trainer-card.sm { width: 84px; }
   .members { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .locke-tabs { flex-direction: column-reverse; align-items: stretch; }
+  .tabs-side { justify-content: flex-end; }
+  .roster { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .roster .trainer-card.sm { width: 100%; }
+  .roster small { display: none; }
+  .roster .pill { font-size: 10px; padding: 3px 6px; }
+  .chat { max-height: 62vh; padding: 8px; }
+  .locke-tabs .tabs { flex: none; }
+  .msg { grid-template-columns: 30px 1fr auto; gap: 8px; padding: 7px 8px; }
+  .msg-avatar { width: 30px; height: 30px; }
 }
 
 /* Celulares pequeños */

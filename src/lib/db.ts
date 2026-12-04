@@ -90,9 +90,27 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS login_failures_key ON login_failures (nick_key, at)`,
   // Momento en que PokeLector se cerró: el equipo en vivo queda fijo como el último detectado.
   `ALTER TABLE locke_teams ADD COLUMN IF NOT EXISTS live_closed_at TIMESTAMPTZ`,
+  // Foro: historial de lo que pasa en cada Nuzlocke.
+  `CREATE TABLE IF NOT EXISTS locke_events (
+    id SERIAL PRIMARY KEY,
+    locke_id INT NOT NULL REFERENCES lockes(id) ON DELETE CASCADE,
+    user_id INT REFERENCES users(id) ON DELETE SET NULL,
+    kind TEXT NOT NULL,
+    data JSONB NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS locke_events_recent ON locke_events (locke_id, id DESC)`,
+  // Solo la primera vez (tabla vacía): las muertes que ya contaban pasan al foro.
+  `INSERT INTO locke_events (locke_id, user_id, kind, data, created_at)
+   SELECT d.locke_id, d.user_id, 'death',
+     jsonb_build_object('nickname', d.nickname, 'species', d.species, 'speciesName', d.species_name, 'level', d.level, 'slot', d.slot),
+     d.received_at
+   FROM deaths d JOIN lockes l ON l.id = d.locke_id
+   WHERE l.status = 'closed' AND d.received_at >= l.started_at AND NOT EXISTS (SELECT 1 FROM locke_events)
+   ORDER BY d.id`,
 ];
 // Súbelo al cambiar SCHEMA: así cada arranque en frío hace una sola consulta en vez de todo el esquema.
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 const cache = globalThis as unknown as { cuadraloqueDb?: Promise<Query> | null };
 

@@ -1,7 +1,7 @@
 import { currentUser, deviceUser, fail, json, readBody } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { deviceLocke } from "@/lib/lockes";
-import { lockeChannel, publish } from "@/lib/realtime";
+import { addEvent } from "@/lib/events";
 
 function int(value: unknown, min: number, max: number) {
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? value : null;
@@ -30,8 +30,7 @@ export async function POST(request: Request) {
   );
   let realtime = rows.length === 0 ? "duplicate" : "Nuzlocke sin empezar";
   if (rows.length > 0 && locke.status === "closed") {
-    const death = { id: rows[0].id, player: user.nick, nickname, species, speciesName, level, slot, diedAt: time.toISOString() };
-    realtime = await publish(lockeChannel(locke.id), "death", death);
+    ({ realtime } = await addEvent(locke.id, user.id, "death", { nickname, species, speciesName, level, slot }));
   }
   return json({ ok: true, duplicate: rows.length === 0, realtime });
 }

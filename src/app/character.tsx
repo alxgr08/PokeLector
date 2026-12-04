@@ -19,7 +19,7 @@ export function tint(color: string | null | undefined): CSSProperties {
 
 // Tarjeta del jugador: su entrenador sobre el color que eligió.
 export function TrainerCard({ nick, trainer, color, size = "md", children }: {
-  nick: string; trainer: string | null; color: string | null; size?: "sm" | "md" | "lg"; children?: ReactNode;
+  nick: string; trainer: string | null; color: string | null; size?: "xs" | "sm" | "md" | "lg"; children?: ReactNode;
 }) {
   const src = trainerSrc(trainer);
   return (

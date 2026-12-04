@@ -86,17 +86,6 @@ export async function createLocke(user: { id: number; isAdmin: boolean }, name: 
   return { id: locke.id };
 }
 
-export async function renameLocke(id: number, name: unknown, max: number): Promise<string | null> {
-  const checked = checkName(name);
-  if (typeof checked === "string") return checked;
-  const rows = await sql(
-    `UPDATE lockes SET name = $2, max_players = $3 WHERE id = $1
-     AND NOT EXISTS (SELECT 1 FROM lockes o WHERE lower(o.name) = lower($2) AND o.id <> $1) RETURNING id`,
-    [id, checked.title, max],
-  ).catch(() => []);
-  return rows.length ? null : taken(checked.title);
-}
-
 // Nuzlocke al que el programa envía datos: el jugador debe ser miembro.
 export async function deviceLocke(lockeId: unknown, userId: number) {
   if (typeof lockeId !== "number" || !Number.isInteger(lockeId)) return null;
