@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   if (!locke) return fail("No eres miembro de ese Nuzlocke.", 403);
   if (!Array.isArray(body?.party)) return fail("Equipo no válido.");
   const party = body.party.slice(0, 6).map((p: Record<string, unknown>) => ({
-    slot: int(p?.slot), nickname: text(p?.nickname, 24), species: int(p?.species), speciesName: text(p?.speciesName, 24),
+    slot: int(p?.slot), pid: typeof p?.pid === "string" && /^[0-9a-f]{8}$/.test(p.pid) ? p.pid : null, nickname: text(p?.nickname, 24), species: int(p?.species), speciesName: text(p?.speciesName, 24),
     level: int(p?.level), down: p?.down === true,
   }));
   // Una sola fila por jugador: cada envío reemplaza al anterior. Al cerrar PokeLector llega con closed y queda fijo.

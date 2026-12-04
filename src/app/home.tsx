@@ -44,7 +44,7 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
     try {
       const { id } = await api<{ id: number }>("/api/lockes", {
         method: "POST",
-        body: JSON.stringify({ name: form.get("name"), maxPlayers: Number(form.get("max")) }),
+        body: JSON.stringify({ name: form.get("name"), maxPlayers: Number(form.get("max")), lives: Number(form.get("lives")), mode: form.get("mode") }),
       });
       router.push(`/locke/${id}`);
     } catch (e) {
@@ -124,10 +124,17 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
               {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
+          <label>Vidas<input name="lives" type="number" required min={1} max={99} defaultValue={15} /></label>
+          <label>Modo
+            <select name="mode" defaultValue="serio">
+              <option value="serio">Serio</option>
+              <option value="flexible">Flexible</option>
+            </select>
+          </label>
           <button className="primary" disabled={creating}>{creating ? "Creando…" : "Crear"}</button>
         </form>
         )}
-        <p className="muted small-text">El nombre debe ser único: no puede haber dos Nuzlockes con el mismo nombre.</p>
+        <p className="muted small-text">El nombre debe ser único. <b>Serio</b>: el Pokémon que muere se acaba y la vida se pierde. <b>Flexible</b>: el creador puede revivir un Pokémon o devolver una vida.</p>
       </section>
 
       {lists && lists.open.length > 0 && (

@@ -2,6 +2,7 @@ import { currentUser, deviceUser, fail, json, readBody } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { deviceLocke } from "@/lib/lockes";
 import { addEvent } from "@/lib/events";
+import { counted } from "@/lib/score";
 
 function int(value: unknown, min: number, max: number) {
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? value : null;
@@ -23,14 +24,19 @@ export async function POST(request: Request) {
   // La muerte pertenece al Nuzlocke que el jugador eligió en PokeLector.
   const locke = await deviceLocke(body?.lockeId, user.id);
   if (!locke) return fail("Elige en PokeLector un Nuzlocke del que seas miembro.", 403);
-  const rows = await sql(
-    `INSERT INTO deaths (user_id, locke_id, event_id, nickname, species, species_name, level, slot, pid, died_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (event_id) DO NOTHING RETURNING id`,
+  // Un Pokémon que ya está en el cementerio no gasta otra vida: el juego lo revivió, pero para el Nuzlocke sigue muerto.
+  const rows = await sql<{ id: number; repeat: boolean }>(
+    `INSERT INTO deaths (user_id, locke_id, event_id, nickname, species, species_name, level, slot, pid, died_at, repeat)
+     SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, EXISTS (
+       SELECT 1 FROM deaths d JOIN lockes l ON l.id = d.locke_id
+       WHERE ${counted("$2")} AND d.user_id = $1 AND d.pid = $9)
+     ON CONFLICT (event_id) DO NOTHING RETURNING id, repeat`,
     [user.id, locke.id, eventId, nickname, species, speciesName, level, slot, pid, time.toISOString()],
   );
   let realtime = rows.length === 0 ? "duplicate" : "Nuzlocke sin empezar";
   if (rows.length > 0 && locke.status === "closed") {
-    ({ realtime } = await addEvent(locke.id, user.id, "death", { nickname, species, speciesName, level, slot }));
+    const kind = rows[0].repeat ? "death_repeat" : "death";
+    ({ realtime } = await addEvent(locke.id, user.id, kind, { nickname, species, speciesName, level, slot }));
   }
   return json({ ok: true, duplicate: rows.length === 0, realtime });
 }

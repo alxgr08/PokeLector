@@ -108,9 +108,54 @@ const SCHEMA = [
    FROM deaths d JOIN lockes l ON l.id = d.locke_id
    WHERE l.status = 'closed' AND d.received_at >= l.started_at AND NOT EXISTS (SELECT 1 FROM locke_events)
    ORDER BY d.id`,
+  // Quadralocke: vidas y modo por Nuzlocke, asiento sorteado y medallas por jugador.
+  `ALTER TABLE lockes ADD COLUMN IF NOT EXISTS lives INT NOT NULL DEFAULT 15`,
+  `ALTER TABLE lockes ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'serio'`,
+  `ALTER TABLE locke_members ADD COLUMN IF NOT EXISTS seat INT`,
+  `ALTER TABLE locke_members ADD COLUMN IF NOT EXISTS badges INT NOT NULL DEFAULT 0`,
+  `ALTER TABLE locke_members ADD COLUMN IF NOT EXISTS lives_bonus INT NOT NULL DEFAULT 0`,
+  // revoked: revivido en modo flexible. repeat: el Pokémon ya estaba muerto, no cuenta otra vez.
+  `ALTER TABLE deaths ADD COLUMN IF NOT EXISTS revoked BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE deaths ADD COLUMN IF NOT EXISTS repeat BOOLEAN NOT NULL DEFAULT FALSE`,
+  `CREATE INDEX IF NOT EXISTS deaths_locke_pid ON deaths (locke_id, user_id, pid)`,
+  `CREATE TABLE IF NOT EXISTS locke_progress (
+    locke_id INT NOT NULL REFERENCES lockes(id) ON DELETE CASCADE,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    milestone TEXT NOT NULL,
+    clean BOOLEAN NOT NULL DEFAULT FALSE,
+    source TEXT NOT NULL DEFAULT 'manual',
+    at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (locke_id, user_id, milestone)
+  )`,
+  `CREATE TABLE IF NOT EXISTS locke_matches (
+    locke_id INT NOT NULL REFERENCES lockes(id) ON DELETE CASCADE,
+    tournament INT NOT NULL,
+    match TEXT NOT NULL,
+    winner_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    loser_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (locke_id, tournament, match)
+  )`,
+  `CREATE TABLE IF NOT EXISTS locke_places (
+    locke_id INT NOT NULL REFERENCES lockes(id) ON DELETE CASCADE,
+    tournament INT NOT NULL,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    place INT NOT NULL,
+    PRIMARY KEY (locke_id, tournament, user_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS locke_awards (
+    id SERIAL PRIMARY KEY,
+    locke_id INT NOT NULL REFERENCES lockes(id) ON DELETE CASCADE,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    code TEXT NOT NULL,
+    points INT NOT NULL,
+    note TEXT,
+    at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS locke_awards_once ON locke_awards (locke_id, user_id, code) WHERE kind = 'achievement'`,
 ];
 // Súbelo al cambiar SCHEMA: así cada arranque en frío hace una sola consulta en vez de todo el esquema.
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 const cache = globalThis as unknown as { cuadraloqueDb?: Promise<Query> | null };
 

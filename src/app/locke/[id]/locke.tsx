@@ -9,6 +9,7 @@ import { LockeStatus } from "../../home";
 import { LivePill, useLockeChannel } from "../../live";
 import Shell from "../../shell";
 import { Forum, type LockeEvent, type Member } from "./forum";
+import { Gyms, Ranking, Tournaments, type Standings } from "./league";
 import { Players } from "./players";
 import { Settings } from "./settings";
 
@@ -17,7 +18,10 @@ type Events = { events: LockeEvent[]; total: number; max: number };
 
 const TABS = [
   { id: "foro", label: "Foro" },
+  { id: "clasificacion", label: "Clasificación" },
   { id: "jugadores", label: "Jugadores" },
+  { id: "gimnasios", label: "Gimnasios" },
+  { id: "torneos", label: "Torneos" },
   { id: "configuracion", label: "Configuración" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -84,6 +88,7 @@ function LockePage({ id }: { id: number; me: Me }) {
 // Pestañas para los miembros. Un solo canal en vivo alimenta el foro, los equipos y los contadores.
 function MemberArea({ detail, act, reload }: { detail: Detail; act: (a: string, e?: Record<string, unknown>, c?: string) => Promise<void>; reload: () => void }) {
   const { locke, members, pending, role } = detail;
+  const owner = role === "owner";
   const [tab, setTab] = useState<Tab>(() => {
     const hash = window.location.hash.slice(1);
     return TABS.some((t) => t.id === hash) ? (hash as Tab) : "foro";
@@ -91,11 +96,12 @@ function MemberArea({ detail, act, reload }: { detail: Detail; act: (a: string, 
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [events, setEvents] = useState<Events | null>(null);
   const [fresh, setFresh] = useState<number | null>(null);
-  const [deathsVersion, setDeathsVersion] = useState(0);
+  const [standings, setStandings] = useState<Standings | null>(null);
 
   const loadTeams = useCallback(() => api<{ teams: Team[] }>(`/api/lockes/${locke.id}/teams`).then((d) => setTeams(d.teams)).catch(() => undefined), [locke.id]);
   const loadEvents = useCallback(() => api<Events>(`/api/lockes/${locke.id}/events`).then(setEvents).catch(() => undefined), [locke.id]);
-  const loadAll = useCallback(() => { loadTeams(); loadEvents(); }, [loadTeams, loadEvents]);
+  const loadStandings = useCallback(() => api<Standings>(`/api/lockes/${locke.id}/standings`).then(setStandings).catch(() => undefined), [locke.id]);
+  const loadAll = useCallback(() => { loadTeams(); loadEvents(); loadStandings(); }, [loadTeams, loadEvents, loadStandings]);
   useEffect(() => { loadAll(); }, [loadAll]);
 
   function choose(next: Tab) {
@@ -109,8 +115,7 @@ function MemberArea({ detail, act, reload }: { detail: Detail; act: (a: string, 
       setEvents((list) => list && !list.events.some((e) => e.id === event.id)
         ? { ...list, events: [...list.events, event], total: list.total + 1 } : list);
       setFresh(event.id);
-      if (event.kind === "death") setDeathsVersion((v) => v + 1);
-      if (event.kind !== "game_join" && event.kind !== "game_leave") reload();
+      if (event.kind !== "game_join" && event.kind !== "game_leave") { reload(); loadStandings(); }
     } else if (name === "team") {
       const update = data as { userId: number; live?: Mon[]; liveAt?: string; liveClosedAt?: string | null };
       if (update.live) setTeams((list) => applyLive(list, { ...update, live: update.live! }));
@@ -121,6 +126,7 @@ function MemberArea({ detail, act, reload }: { detail: Detail; act: (a: string, 
   async function settingsAct(action: string, extra: Record<string, unknown> = {}, confirmText?: string) {
     await act(action, extra, confirmText);
     if (action === "clear_events") loadEvents();
+    loadStandings();
   }
 
   return (
@@ -140,9 +146,12 @@ function MemberArea({ detail, act, reload }: { detail: Detail; act: (a: string, 
         <Forum lockeId={locke.id} members={members} teams={teams} events={events?.events ?? null} total={events?.total ?? 0} fresh={fresh}
           onOlder={(older) => setEvents((list) => list && { ...list, events: [...older, ...list.events] })} />
       )}
-      {tab === "jugadores" && <Players lockeId={locke.id} members={members} teams={teams} closed={locke.status === "closed"} deathsVersion={deathsVersion} />}
+      {tab === "clasificacion" && <Ranking data={standings} owner={owner} act={settingsAct} />}
+      {tab === "jugadores" && <Players members={members} teams={teams} standings={standings} owner={owner} act={settingsAct} />}
+      {tab === "gimnasios" && <Gyms data={standings} owner={owner} act={settingsAct} />}
+      {tab === "torneos" && <Tournaments data={standings} owner={owner} act={settingsAct} />}
       {tab === "configuracion" && (
-        <Settings locke={locke} members={members} pending={pending} owner={role === "owner"} total={events?.total ?? 0} maxEvents={events?.max ?? 5000} act={settingsAct} />
+        <Settings locke={locke} members={members} pending={pending} owner={owner} total={events?.total ?? 0} maxEvents={events?.max ?? 5000} act={settingsAct} />
       )}
     </>
   );

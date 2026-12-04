@@ -2,11 +2,11 @@ export type User = { id: number; nick: string; isAdmin: boolean; trainer: string
 export type Death = { id: number; player: string; nickname: string; species: number; speciesName: string | null; level: number; slot: number; diedAt: string };
 
 // "Rodney (Snivy)"; sin mote, solo la especie. Las muertes antiguas sin nombre muestran el número.
-export function monName(d: Death): string {
+export function monName(d: Pick<Death, "nickname" | "speciesName" | "species">): string {
   const species = d.speciesName ?? `#${d.species}`;
   return d.nickname && d.nickname.toLowerCase() !== species.toLowerCase() ? `${d.nickname} (${species})` : species;
 }
-export type Locke = { id: number; name: string; owner: string; maxPlayers: number; status: "open" | "closed"; startedAt: string | null; members: number };
+export type Locke = { id: number; name: string; owner: string; maxPlayers: number; status: "open" | "closed"; startedAt: string | null; members: number; lives: number; mode: "serio" | "flexible" };
 export type Me = { user: User; deaths: number; device: { linked: boolean; lastSeen: string | null } };
 
 export async function api<T>(path: string, init?: RequestInit & { body?: string }): Promise<T> {
@@ -25,7 +25,7 @@ export function ago(iso: string | null): string {
   return new Date(iso).toLocaleDateString("es");
 }
 
-export type Mon = { slot: number; nickname: string | null; species: number; speciesName: string | null; level: number; down?: boolean };
+export type Mon = { slot: number; pid?: string | null; nickname: string | null; species: number; speciesName: string | null; level: number; down?: boolean };
 export type Team = {
   id: number; nick: string; trainer: string | null; color: string | null; romName: string | null; saveName: string | null; savedAt: string | null; uploadedAt: string | null;
   format: string | null; legal: boolean | null; showdown: string | null; issues: string[] | null; party: Mon[] | null;

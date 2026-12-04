@@ -3,13 +3,18 @@
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { trainerSrc } from "@/lib/character";
+import { milestoneLabel, roman } from "@/lib/quadra";
 import { api, currentParty, type Team } from "../../api";
 import { TrainerCard, tint } from "../../character";
 import { Sprite } from "../../party";
 
 export type LockeEvent = {
   id: number; kind: string; at: string; userId: number | null; nick: string | null; trainer: string | null; color: string | null;
-  data: { nickname?: string | null; speciesName?: string | null; species?: number; level?: number; kicked?: boolean };
+  data: {
+    nickname?: string | null; speciesName?: string | null; species?: number; level?: number; kicked?: boolean;
+    lives?: number; mode?: string; seats?: { seat: number; nick: string }[]; milestone?: string; clean?: boolean; auto?: boolean;
+    tournament?: number; winner?: string; name?: string; points?: number; penalty?: boolean; note?: string | null;
+  };
 };
 export type Member = { id: number; nick: string; trainer: string | null; color: string | null; deaths: number; romName: string | null };
 
@@ -27,7 +32,14 @@ export function eventText(e: LockeEvent): string {
     case "death": return `${monName(e.data)} de ${who} ha muerto · Nv ${e.data.level}`;
     case "member_join": return `${who} se unió al Nuzlocke`;
     case "member_leave": return e.data.kicked ? `${who} fue quitado del Nuzlocke` : `${who} salió del Nuzlocke`;
-    case "start": return "¡Empezó el Nuzlocke! Desde ahora cuentan las muertes";
+    case "death_repeat": return `${monName(e.data)} de ${who} volvió a caer: ya estaba muerto, no gasta vida`;
+    case "start": return e.data.lives ? `¡Empezó el Nuzlocke! ${e.data.lives} vidas por jugador · modo ${e.data.mode}` : "¡Empezó el Nuzlocke! Desde ahora cuentan las muertes";
+    case "draw": return `Sorteo de puestos: ${(e.data.seats ?? []).map((s) => `J${s.seat} ${s.nick}`).join(" · ")}`;
+    case "milestone": return `${who} venció: ${milestoneLabel(e.data.milestone ?? "")}${e.data.clean ? " sin muertes" : ""}${e.data.auto ? " (detectado en la partida)" : ""}`;
+    case "tournament": return `${e.data.winner ?? who} ganó el ${e.data.tournament === 9 ? "Gran torneo IX" : `torneo ${roman(e.data.tournament ?? 0)}`}`;
+    case "award": return e.data.penalty ? `${who} recibió una sanción: ${e.data.name} (${e.data.points})${e.data.note ? ` · ${e.data.note}` : ""}` : `${who} consiguió el logro «${e.data.name}» (+${e.data.points})`;
+    case "revive": return `El creador revivió a ${monName(e.data)} de ${who}: recupera una vida`;
+    case "life": return `El creador devolvió una vida a ${who}`;
     default: return who;
   }
 }

@@ -1,7 +1,8 @@
 import { currentUser, fail, json, readBody, type User } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { addEvent, clearEvents } from "@/lib/events";
-import { addMember, getLocke, isMember, summary, type LockeRow } from "@/lib/lockes";
+import { draw, leagueAction } from "@/lib/league";
+import { addMember, checkRules, getLocke, isMember, summary, type LockeRow } from "@/lib/lockes";
 
 async function load(request: Request, ctx: RouteContext<"/api/lockes/[id]">) {
   const user = await currentUser(request);
@@ -17,9 +18,9 @@ export async function GET(request: Request, ctx: RouteContext<"/api/lockes/[id]"
   const member = await isMember(locke.id, user.id);
   const owner = locke.owner_id === user.id;
   const members = await sql(
-    `SELECT u.id, u.nick, u.trainer, u.color, m.joined_at AS "joinedAt",
+    `SELECT u.id, u.nick, u.trainer, u.color, m.seat, m.joined_at AS "joinedAt",
        m.rom_name AS "romName",
-       (SELECT count(*)::int FROM deaths d WHERE d.user_id = u.id AND d.locke_id = $1 AND $2::timestamptz IS NOT NULL AND d.received_at >= $2) AS deaths
+       (SELECT count(*)::int FROM deaths d WHERE d.user_id = u.id AND d.locke_id = $1 AND $2::timestamptz IS NOT NULL AND d.received_at >= $2 AND NOT d.revoked AND NOT d.repeat) AS deaths
      FROM locke_members m JOIN users u ON u.id = m.user_id WHERE m.locke_id = $1 ORDER BY m.joined_at`,
     [locke.id, locke.started_at],
   );
@@ -53,7 +54,10 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       const max = int(body.maxPlayers);
       if (!max || max < 1 || max > 4) return "Un Nuzlocke admite de 1 a 4 jugadores.";
       if (max < locke.members) return `Ya hay ${locke.members} jugadores: quita a alguno antes de bajar el máximo.`;
-      await sql("UPDATE lockes SET max_players = $2 WHERE id = $1", [locke.id, max]);
+      // Vidas y modo solo se cambian antes de empezar: después alterarían la partida en curso.
+      const rules = locke.status === "open" ? checkRules(body.lives ?? locke.lives, body.mode ?? locke.mode) : { lives: locke.lives, mode: locke.mode };
+      if (typeof rules === "string") return rules;
+      await sql("UPDATE lockes SET max_players = $2, lives = $3, mode = $4 WHERE id = $1", [locke.id, max, rules.lives, rules.mode]);
       return null;
     }
     case "request": {
@@ -102,7 +106,10 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       if (!owner) return "Solo el creador puede cerrar el Nuzlocke.";
       const started = await sql("UPDATE lockes SET status = 'closed', started_at = now() WHERE id = $1 AND status = 'open' RETURNING id", [locke.id]);
       await sql("DELETE FROM locke_requests WHERE locke_id = $1", [locke.id]);
-      if (started.length) await addEvent(locke.id, user.id, "start");
+      if (started.length) {
+        await addEvent(locke.id, user.id, "start", { lives: locke.lives, mode: locke.mode });
+        await draw(locke.id, user.id);
+      }
       return null;
     }
     case "clear_events": {
@@ -115,8 +122,12 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       await sql("DELETE FROM lockes WHERE id = $1", [locke.id]);
       return null;
     }
-    default:
-      return "Acción desconocida.";
+    default: {
+      if (!owner) return "Solo el creador administra el Nuzlocke.";
+      if (locke.status !== "closed") return "Primero empieza el Nuzlocke.";
+      const result = await leagueAction(locke, user.id, String(body.action), body);
+      return result === undefined ? "Acción desconocida." : result;
+    }
   }
 }
 

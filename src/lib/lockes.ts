@@ -1,6 +1,7 @@
 // Lockes: grupos de 1 a 4 jugadores. Mientras están abiertos se puede entrar y salir; al cerrarlos empieza
 // la partida y todos los miembros ven en tiempo real las muertes de los demás.
 import { sql } from "./db";
+import { DEFAULT_LIVES, type Mode } from "./quadra";
 
 export type LockeRow = {
   id: number;
@@ -11,14 +12,16 @@ export type LockeRow = {
   status: "open" | "closed";
   started_at: string | null;
   members: number;
+  lives: number;
+  mode: "serio" | "flexible";
 };
 
-const SELECT = `SELECT l.id, l.name, l.owner_id, o.nick AS owner, l.max_players, l.status, l.started_at,
+const SELECT = `SELECT l.id, l.name, l.owner_id, o.nick AS owner, l.max_players, l.status, l.started_at, l.lives, l.mode,
   (SELECT count(*)::int FROM locke_members m WHERE m.locke_id = l.id) AS members
   FROM lockes l JOIN users o ON o.id = l.owner_id`;
 
 export function summary(l: LockeRow) {
-  return { id: l.id, name: l.name, owner: l.owner, maxPlayers: l.max_players, status: l.status, startedAt: l.started_at, members: l.members };
+  return { id: l.id, name: l.name, owner: l.owner, maxPlayers: l.max_players, status: l.status, startedAt: l.started_at, members: l.members, lives: l.lives, mode: l.mode };
 }
 
 export async function getLocke(id: number): Promise<LockeRow | null> {
@@ -62,11 +65,21 @@ function checkName(name: unknown): string | { title: string } {
 const taken = (title: string) => `Ya existe un Nuzlocke llamado «${title}». Elige otro nombre.`;
 
 // Crea el Nuzlocke con nombre único. Cada jugador puede crear 2, salvo el administrador.
-export async function createLocke(user: { id: number; isAdmin: boolean }, name: unknown, max: unknown): Promise<{ id: number } | string> {
+export function checkRules(lives: unknown, mode: unknown): { lives: number; mode: Mode } | string {
+  const count = lives === undefined ? DEFAULT_LIVES : lives;
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > 99) return "Las vidas deben ser de 1 a 99.";
+  const kind = mode === undefined ? "serio" : mode;
+  if (kind !== "serio" && kind !== "flexible") return "Elige el modo serio o flexible.";
+  return { lives: count, mode: kind };
+}
+
+export async function createLocke(user: { id: number; isAdmin: boolean }, name: unknown, max: unknown, lives?: unknown, mode?: unknown): Promise<{ id: number } | string> {
   const checked = checkName(name);
   if (typeof checked === "string") return checked;
   const { title } = checked;
   if (typeof max !== "number" || !Number.isInteger(max) || max < 1 || max > 4) return "Un Nuzlocke admite de 1 a 4 jugadores.";
+  const rules = checkRules(lives, mode);
+  if (typeof rules === "string") return rules;
   const [same] = await sql<{ id: number; owner_id: number; recent: boolean }>(
     "SELECT id, owner_id, created_at > now() - interval '1 minute' AS recent FROM lockes WHERE lower(name) = lower($1)",
     [title],
@@ -78,8 +91,8 @@ export async function createLocke(user: { id: number; isAdmin: boolean }, name: 
     if (owned.total >= MAX_OWNED) return `Puedes crear como máximo ${MAX_OWNED} Nuzlockes. Borra uno para crear otro.`;
   }
   const [locke] = await sql<{ id: number }>(
-    "INSERT INTO lockes (name, owner_id, max_players) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING id",
-    [title, user.id, max],
+    "INSERT INTO lockes (name, owner_id, max_players, lives, mode) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING id",
+    [title, user.id, max, rules.lives, rules.mode],
   );
   if (!locke) return taken(title);
   await sql("INSERT INTO locke_members (locke_id, user_id) VALUES ($1, $2)", [locke.id, user.id]);

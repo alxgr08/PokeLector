@@ -51,16 +51,31 @@ export function Settings({ locke, members, pending, owner, total, act, maxEvents
         <dl className="facts">
           <div><dt>Nombre</dt><dd>{locke.name}</dd></div>
           <div><dt>Creador</dt><dd>{locke.owner}</dd></div>
+          <div><dt>Vidas por jugador</dt><dd>{locke.lives}</dd></div>
+          <div><dt>Modo</dt><dd>{locke.mode === "serio" ? "Serio: la muerte es definitiva" : "Flexible: el creador puede revivir y devolver vidas"}</dd></div>
           <div><dt>Estado</dt><dd>{open ? "Abierto, sin empezar" : `En curso desde ${new Date(locke.startedAt!).toLocaleString("es")}`}</dd></div>
         </dl>
         <p className="muted small-text">El nombre no se puede cambiar: PokeLector y la ROM de cada jugador están ligados a él. Para usar otro nombre, crea un Nuzlocke nuevo.</p>
         {owner && (
-          <form className="inline" action={(form) => act("edit", { maxPlayers: Number(form.get("max")) })}>
+          <form className="inline" action={(form) => act("edit", open
+            ? { maxPlayers: Number(form.get("max")), lives: Number(form.get("lives")), mode: form.get("mode") }
+            : { maxPlayers: Number(form.get("max")) })}>
             <label>Máximo de jugadores
               <select name="max" defaultValue={locke.maxPlayers}>
                 {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
+            {open && (
+              <>
+                <label>Vidas<input name="lives" type="number" min={1} max={99} defaultValue={locke.lives} /></label>
+                <label>Modo
+                  <select name="mode" defaultValue={locke.mode}>
+                    <option value="serio">Serio</option>
+                    <option value="flexible">Flexible</option>
+                  </select>
+                </label>
+              </>
+            )}
             <button className="primary">Guardar</button>
           </form>
         )}
@@ -119,7 +134,7 @@ export function Settings({ locke, members, pending, owner, total, act, maxEvents
         <section className="card">
           <h2>Zona del creador</h2>
           <div className="danger-zone">
-            {open ? <button className="primary" onClick={() => act("close", {}, "¿Empezar el Nuzlocke? Desde ahora se cuentan las muertes de todos.")}>Empezar Nuzlocke</button> : <span />}
+            {open ? <button className="primary" onClick={() => act("close", {}, `¿Empezar el Nuzlocke? Se sortean los puestos J1–J4 al azar, cada jugador empieza con ${locke.lives} vidas (modo ${locke.mode}) y desde ahora cuentan muertes y medallas. Vidas y modo ya no se podrán cambiar.`)}>Empezar Nuzlocke</button> : <span />}
             <button className="danger" onClick={() => act("delete", {}, "¿Borrar este Nuzlocke? Se pierden sus equipos, el foro y el historial de muertes.")}>Borrar Nuzlocke</button>
           </div>
         </section>
