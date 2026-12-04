@@ -388,3 +388,35 @@ button.tick:hover { border-color: var(--accent); color: var(--accent); }
 .feed.compact li { grid-template-columns: 100px 1fr auto; }
 .detail-title .actions { display: flex; gap: 10px; align-items: center; }
 @media (max-width: 640px) { .games { grid-template-columns: 1fr; } .locke-tabs .tabs { overflow-x: auto; } }
+
+/* Inicio: menú de jugadores a la izquierda */
+.shell.wide { max-width: 1260px; }
+.home-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
+.home-main > .card:first-of-type, .home-main .hero { margin-top: 0; }
+.people { position: sticky; top: 16px; margin: 8px 0 0; max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+.people h2 { margin: 0; }
+.people-target { margin-top: 12px; font-size: 14px; }
+.people-invite { display: flex; gap: 8px; margin-top: 12px; }
+.people-invite input { flex: 1; min-width: 0; }
+.people-filter { margin-top: 14px; }
+.people-list { list-style: none; margin: 10px 0 0; padding: 0; overflow-y: auto; min-height: 0; }
+.people-list li { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--line-soft); }
+.people-list li:first-child { border-top: 0; }
+.people-avatar { position: relative; width: 40px; }
+.people-avatar .trainer-card { width: 40px; }
+.people-avatar .dot { position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border-radius: 50%; background: #56607a; border: 2px solid var(--panel-solid); }
+.people-avatar .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.people-name { display: grid; min-width: 0; }
+.people-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-name small { font-size: 12px; }
+.ok-text { color: var(--ok); }
+.activity { list-style: none; margin: 10px 0 0; padding: 0; }
+.activity li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--line-soft); }
+.activity li:first-child { border-top: 0; }
+.activity small { white-space: nowrap; }
+@media (max-width: 860px) {
+  .home-grid { grid-template-columns: 1fr; }
+  .people { position: static; max-height: none; order: 2; }
+  .people-list { max-height: 420px; }
+  .activity li { flex-direction: column; gap: 2px; }
+}

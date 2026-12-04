@@ -5,13 +5,15 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ago, api, firstLoad, prefetch, type Locke, type Me } from "./api";
 import { CharacterSetup, TrainerCard, tint } from "./character";
+import { eventText } from "./locke/[id]/forum";
+import { People } from "./people";
 import Shell from "./shell";
 
 type Lists = { mine: Locke[]; invitations: Locke[]; open: (Locke & { requested: boolean })[] };
 
 export default function Home() {
   useEffect(() => prefetch("/api/lockes"), []);
-  return <Shell>{(me, reload) => <Profile me={me} reload={reload} />}</Shell>;
+  return <Shell wide>{(me, reload) => <Profile me={me} reload={reload} />}</Shell>;
 }
 
 export function LockeStatus({ locke }: { locke: Locke }) {
@@ -54,7 +56,9 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
   }
 
   return (
-    <>
+    <div className="home-grid">
+      <People me={me.user.nick} lockes={lists?.mine ?? []} onInvited={load} />
+      <div className="home-main">
       <section className="hero profile" style={tint(me.user.color)}>
         <div className="profile-head">
           <TrainerCard nick={me.user.nick} trainer={me.user.trainer} color={me.user.color} size="sm" />
@@ -75,6 +79,20 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
       </section>
 
       {error && <p className="error banner">{error}</p>}
+
+      <section className="card">
+        <h2>Tu actividad</h2>
+        {!me.activity?.length ? <p className="muted">Aún no hay movimientos. Aquí verás tus entradas a partidas, muertes, medallas y torneos.</p> : (
+          <ul className="activity">
+            {me.activity.map((e) => (
+              <li key={e.id}>
+                <span>{eventText(e)}</span>
+                <small className="muted"><Link href={`/locke/${e.lockeId}`}>{e.lockeName}</Link> · {ago(e.at)}</small>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {lists && lists.invitations.length > 0 && (
         <section className="card">
@@ -152,6 +170,7 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
           </ul>
         </section>
       )}
-    </>
+      </div>
+    </div>
   );
 }

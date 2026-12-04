@@ -152,10 +152,11 @@ const SCHEMA = [
     note TEXT,
     at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS seen_at TIMESTAMPTZ`,
   `CREATE UNIQUE INDEX IF NOT EXISTS locke_awards_once ON locke_awards (locke_id, user_id, code) WHERE kind = 'achievement'`,
 ];
 // Súbelo al cambiar SCHEMA: así cada arranque en frío hace una sola consulta en vez de todo el esquema.
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 const cache = globalThis as unknown as { cuadraloqueDb?: Promise<Query> | null };
 
