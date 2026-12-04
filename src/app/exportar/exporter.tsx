@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ago, api, currentParty, type Locke, type Mon, type Team } from "../api";
+import { ago, api, applyLive, currentParty, partySource, type Locke, type Mon, type Team } from "../api";
 import { LivePill, useLockeChannel } from "../live";
 import { Party } from "../party";
 import Shell from "../shell";
@@ -56,8 +56,8 @@ function LockeTeams({ lockeId }: { lockeId: number }) {
   useEffect(() => { load(); }, [load]);
   const mode = useLockeChannel(lockeId, (name, data) => {
     if (name !== "team") return;
-    const update = data as { userId: number; live?: Mon[]; liveAt?: string };
-    if (update.live) setTeams((list) => list?.map((t) => (t.id === update.userId ? { ...t, live: update.live!, liveAt: update.liveAt ?? new Date().toISOString() } : t)) ?? null);
+    const update = data as { userId: number; live?: Mon[]; liveAt?: string; liveClosedAt?: string | null };
+    if (update.live) setTeams((list) => applyLive(list, { ...update, live: update.live! }));
     else load();
   }, load);
 
@@ -88,6 +88,7 @@ function TeamCard({ team }: { team: Team }) {
       ) : (
         <>
           <Party party={party} />
+          {partySource(team) && <p className="muted small-text">{partySource(team)}</p>}
           {team.uploadedAt ? (
             <>
               <p className="muted small-text">

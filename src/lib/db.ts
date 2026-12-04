@@ -80,9 +80,19 @@ const SCHEMA = [
   // Personaje: entrenador elegido y color de su tarjeta.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS trainer TEXT`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS color TEXT`,
+  // Índices para las búsquedas por jugador: siguen rápidas aunque crezcan las tablas.
+  `CREATE INDEX IF NOT EXISTS locke_members_user ON locke_members (user_id)`,
+  `CREATE INDEX IF NOT EXISTS locke_requests_user ON locke_requests (user_id)`,
+  `CREATE INDEX IF NOT EXISTS devices_user ON devices (user_id)`,
+  `CREATE INDEX IF NOT EXISTS deaths_user ON deaths (user_id)`,
+  // Intentos fallidos de entrar, para frenar a quien prueba contraseñas.
+  `CREATE TABLE IF NOT EXISTS login_failures (nick_key TEXT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS login_failures_key ON login_failures (nick_key, at)`,
+  // Momento en que PokeLector se cerró: el equipo en vivo queda fijo como el último detectado.
+  `ALTER TABLE locke_teams ADD COLUMN IF NOT EXISTS live_closed_at TIMESTAMPTZ`,
 ];
 // Súbelo al cambiar SCHEMA: así cada arranque en frío hace una sola consulta en vez de todo el esquema.
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 const cache = globalThis as unknown as { cuadraloqueDb?: Promise<Query> | null };
 

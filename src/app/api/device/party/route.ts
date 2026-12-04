@@ -18,11 +18,14 @@ export async function POST(request: Request) {
     slot: int(p?.slot), nickname: text(p?.nickname, 24), species: int(p?.species), speciesName: text(p?.speciesName, 24),
     level: int(p?.level), down: p?.down === true,
   }));
-  const [row] = await sql<{ live_at: string }>(
-    `INSERT INTO locke_teams (locke_id, user_id, live_party, live_at) VALUES ($1, $2, $3, now())
-     ON CONFLICT (locke_id, user_id) DO UPDATE SET live_party = $3, live_at = now() RETURNING live_at`,
-    [locke.id, user.id, JSON.stringify(party)],
+  // Una sola fila por jugador: cada envío reemplaza al anterior. Al cerrar PokeLector llega con closed y queda fijo.
+  const closed = body.closed === true;
+  const [row] = await sql<{ live_at: string; live_closed_at: string | null }>(
+    `INSERT INTO locke_teams (locke_id, user_id, live_party, live_at, live_closed_at) VALUES ($1, $2, $3, now(), CASE WHEN $4 THEN now() END)
+     ON CONFLICT (locke_id, user_id) DO UPDATE SET live_party = $3, live_at = now(), live_closed_at = CASE WHEN $4 THEN now() END
+     RETURNING live_at, live_closed_at`,
+    [locke.id, user.id, JSON.stringify(party), closed],
   );
-  await publish(lockeChannel(locke.id), "team", { userId: user.id, live: party, liveAt: row.live_at });
+  await publish(lockeChannel(locke.id), "team", { userId: user.id, live: party, liveAt: row.live_at, liveClosedAt: row.live_closed_at });
   return json({ ok: true });
 }

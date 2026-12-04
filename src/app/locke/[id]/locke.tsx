@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { api, currentParty, monName, type Death, type Locke, type Me, type Mon, type Team } from "../../api";
+import { api, applyLive, currentParty, monName, partySource, type Death, type Locke, type Me, type Mon, type Team } from "../../api";
 import { LivePill, useLockeChannel } from "../../live";
 import { Party, Sprite } from "../../party";
 import { LockeStatus } from "../../home";
@@ -145,8 +145,8 @@ function Live({ lockeId, closed, me, onDeath }: { lockeId: number; closed: boole
       setFresh(death.id);
       onDeath();
     } else if (name === "team") {
-      const update = data as { userId: number; live?: Mon[]; liveAt?: string };
-      if (update.live) setTeams((list) => list?.map((t) => (t.id === update.userId ? { ...t, live: update.live!, liveAt: update.liveAt ?? new Date().toISOString() } : t)) ?? null);
+      const update = data as { userId: number; live?: Mon[]; liveAt?: string; liveClosedAt?: string | null };
+      if (update.live) setTeams((list) => applyLive(list, { ...update, live: update.live! }));
       else load();
     }
   }, load);
@@ -161,7 +161,12 @@ function Live({ lockeId, closed, me, onDeath }: { lockeId: number; closed: boole
         {!teams ? <p className="muted">Cargando…</p> : teams.map((t) => (
           <div key={t.id} className="member-team" style={tint(t.color)}>
             <h3><span className="tinted">{t.nick}</span>{t.romName && <small className="muted"> · {t.romName}</small>}</h3>
-            {t.live || t.party ? <Party party={currentParty(t)} /> : <p className="muted">Aún sin equipo: abre PokeLector y elige este Nuzlocke.</p>}
+            {t.live || t.party ? (
+              <>
+                <Party party={currentParty(t)} />
+                <p className="muted small-text">{partySource(t)}</p>
+              </>
+            ) : <p className="muted">Aún sin equipo: abre PokeLector y elige este Nuzlocke.</p>}
           </div>
         ))}
       </section>

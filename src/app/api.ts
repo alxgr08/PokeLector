@@ -29,7 +29,7 @@ export type Mon = { slot: number; nickname: string | null; species: number; spec
 export type Team = {
   id: number; nick: string; trainer: string | null; color: string | null; romName: string | null; saveName: string | null; savedAt: string | null; uploadedAt: string | null;
   format: string | null; legal: boolean | null; showdown: string | null; issues: string[] | null; party: Mon[] | null;
-  live: Mon[] | null; liveAt: string | null;
+  live: Mon[] | null; liveAt: string | null; liveClosedAt: string | null;
 };
 
 // Los sprites se llaman como la especie, en minúsculas y sin signos: "Mr. Mime" → mrmime, "Nidoran♀" → nidoranf.
@@ -39,10 +39,31 @@ export function spriteSlug(name: string | null): string | null {
   return slug || null;
 }
 
-// Equipo a mostrar: el de la partida en vivo si es más reciente que el último guardado.
+// Equipo a mostrar: el último detectado en vivo, salvo que la partida se haya guardado después.
+// Se compara con la hora del guardado (no con la de subida): al abrir PokeLector se vuelve a subir un guardado viejo.
+function liveIsNewer(t: Team): boolean {
+  if (!t.live || !t.liveAt) return false;
+  const saved = t.savedAt ?? t.uploadedAt;
+  return !saved || new Date(t.liveAt) >= new Date(saved);
+}
+
 export function currentParty(t: Team): Mon[] {
-  const live = t.live && t.liveAt && (!t.uploadedAt || t.liveAt >= t.uploadedAt) ? t.live : null;
-  return live ?? t.party ?? [];
+  return (liveIsNewer(t) ? t.live : null) ?? t.party ?? [];
+}
+
+// De dónde sale el equipo que se muestra y cuándo se detectó.
+export function partySource(t: Team): string | null {
+  if (liveIsNewer(t)) return t.liveClosedAt
+    ? `Último equipo detectado antes de cerrar PokeLector · ${ago(t.liveClosedAt)}`
+    : `Equipo en vivo · actualizado ${ago(t.liveAt)}`;
+  return t.party ? `Equipo del último guardado · ${ago(t.savedAt ?? t.uploadedAt)}` : null;
+}
+
+// Aplica un aviso "team" del canal en vivo a la lista de equipos.
+export function applyLive(list: Team[] | null, update: { userId: number; live: Mon[]; liveAt?: string; liveClosedAt?: string | null }): Team[] | null {
+  return list?.map((t) => (t.id === update.userId
+    ? { ...t, live: update.live, liveAt: update.liveAt ?? new Date().toISOString(), liveClosedAt: update.liveClosedAt ?? null }
+    : t)) ?? null;
 }
 
 // Petición adelantada: se lanza a la vez que la de sesión para no encadenar dos viajes al servidor.

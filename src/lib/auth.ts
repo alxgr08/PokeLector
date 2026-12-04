@@ -80,6 +80,28 @@ export async function verifyUser(nick: unknown, password: unknown): Promise<User
   return toUser(row);
 }
 
+const MAX_FAILURES = 10;
+const LOCK_MINUTES = 15;
+
+// Entrar con nick y contraseña. Tras 10 fallos en 15 minutos ese nick queda bloqueado un rato.
+export async function login(nick: unknown, password: unknown): Promise<User | string> {
+  const wrong = "Nick o contraseña incorrectos.";
+  if (typeof nick !== "string" || typeof password !== "string" || nick.length > 32) return wrong;
+  const key = nick.toLowerCase();
+  const [recent] = await sql<{ total: number }>(
+    `SELECT count(*)::int AS total FROM login_failures WHERE nick_key = $1 AND at > now() - make_interval(mins => $2)`,
+    [key, LOCK_MINUTES],
+  );
+  if (recent.total >= MAX_FAILURES) return `Demasiados intentos fallidos. Espera ${LOCK_MINUTES} minutos e inténtalo de nuevo.`;
+  const user = await verifyUser(nick, password);
+  if (user) {
+    await sql("DELETE FROM login_failures WHERE nick_key = $1 OR at < now() - interval '1 day'", [key]);
+    return user;
+  }
+  await sql("INSERT INTO login_failures (nick_key) VALUES ($1)", [key]);
+  return wrong;
+}
+
 export async function sessionCookie(user: User): Promise<string> {
   const token = await new SignJWT({ uid: user.id })
     .setProtectedHeader({ alg: "HS256" })
@@ -119,6 +141,11 @@ function hashToken(token: string) {
 export async function createDeviceToken(user: User): Promise<string> {
   const token = randomBytes(32).toString("base64url");
   await sql("INSERT INTO devices (user_id, token_hash, last_seen) VALUES ($1, $2, now())", [user.id, hashToken(token)]);
+  // Cada vinculación crea un token: se conservan los 5 más recientes del jugador y se borran los viejos.
+  await sql(
+    `DELETE FROM devices WHERE user_id = $1 AND id NOT IN (SELECT id FROM devices WHERE user_id = $1 ORDER BY last_seen DESC NULLS LAST, id DESC LIMIT 5)`,
+    [user.id],
+  );
   return token;
 }
 
