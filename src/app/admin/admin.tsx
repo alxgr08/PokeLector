@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { api, ago, type Death } from "../api";
+import { api, ago, monName, type Death } from "../api";
 
 type Player = { id: number; nick: string; isAdmin: boolean; createdAt: string; deaths: number; lastSeen: string | null };
 
@@ -61,7 +61,7 @@ export default function Admin() {
               {deaths.map((d) => (
                 <tr key={d.id}>
                   <td>{d.player}</td>
-                  <td>{d.nickname} <small className="muted">#{d.species} · Nv {d.level}</small></td>
+                  <td>{monName(d)} <small className="muted">Nv {d.level}</small></td>
                   <td>{new Date(d.diedAt).toLocaleString("es")}</td>
                   <td><button className="danger" onClick={() => remove(d.id)}>Borrar</button></td>
                 </tr>

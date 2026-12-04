@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type Death, type Locke, type Me } from "../../api";
+import { api, monName, type Death, type Locke, type Me } from "../../api";
 import { LockeStatus } from "../../home";
 import Shell from "../../shell";
 
@@ -179,8 +179,8 @@ function Feed({ lockeId, me, onDeath }: { lockeId: number; me: Me; onDeath: () =
             <li key={d.id} className={d.id === fresh ? "fresh" : ""}>
               <span className={`player ${d.player === me.user.nick ? "me" : ""}`}>{d.player}</span>
               <span className="mon">
-                <b>{d.nickname}</b> se ha debilitado
-                <small>especie #{d.species} · Nv {d.level} · slot {d.slot}</small>
+                <b>{monName(d)}</b> se ha debilitado
+                <small>Nv {d.level} · slot {d.slot}</small>
               </span>
               <time dateTime={d.diedAt}>{new Date(d.diedAt).toLocaleString("es")}</time>
             </li>

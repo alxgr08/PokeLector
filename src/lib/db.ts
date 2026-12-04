@@ -31,6 +31,7 @@ const SCHEMA = [
     received_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS deaths_recent ON deaths (id DESC)`,
+  `ALTER TABLE deaths ADD COLUMN IF NOT EXISTS species_name TEXT`,
   `CREATE TABLE IF NOT EXISTS lockes (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,

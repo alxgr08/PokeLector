@@ -1,5 +1,11 @@
 export type User = { id: number; nick: string; isAdmin: boolean };
-export type Death = { id: number; player: string; nickname: string; species: number; level: number; slot: number; diedAt: string };
+export type Death = { id: number; player: string; nickname: string; species: number; speciesName: string | null; level: number; slot: number; diedAt: string };
+
+// "Rodney (Snivy)"; sin mote, solo la especie. Las muertes antiguas sin nombre muestran el número.
+export function monName(d: Death): string {
+  const species = d.speciesName ?? `#${d.species}`;
+  return d.nickname && d.nickname.toLowerCase() !== species.toLowerCase() ? `${d.nickname} (${species})` : species;
+}
 export type Locke = { id: number; name: string; owner: string; maxPlayers: number; status: "open" | "closed"; startedAt: string | null; members: number };
 export type Me = { user: User; deaths: number; device: { linked: boolean; lastSeen: string | null } };
 
