@@ -1,4 +1,4 @@
-export type User = { id: number; nick: string; isAdmin: boolean };
+export type User = { id: number; nick: string; isAdmin: boolean; trainer: string | null; color: string | null };
 export type Death = { id: number; player: string; nickname: string; species: number; speciesName: string | null; level: number; slot: number; diedAt: string };
 
 // "Rodney (Snivy)"; sin mote, solo la especie. Las muertes antiguas sin nombre muestran el número.
@@ -27,7 +27,7 @@ export function ago(iso: string | null): string {
 
 export type Mon = { slot: number; nickname: string | null; species: number; speciesName: string | null; level: number; down?: boolean };
 export type Team = {
-  id: number; nick: string; romName: string | null; saveName: string | null; savedAt: string | null; uploadedAt: string | null;
+  id: number; nick: string; trainer: string | null; color: string | null; romName: string | null; saveName: string | null; savedAt: string | null; uploadedAt: string | null;
   format: string | null; legal: boolean | null; showdown: string | null; issues: string[] | null; party: Mon[] | null;
   live: Mon[] | null; liveAt: string | null;
 };

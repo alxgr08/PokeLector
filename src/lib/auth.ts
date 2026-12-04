@@ -1,9 +1,17 @@
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
+import { isColor, isTrainer } from "./character";
 import { sql } from "./db";
 
-export type User = { id: number; nick: string; isAdmin: boolean };
+export type User = { id: number; nick: string; isAdmin: boolean; trainer: string | null; color: string | null };
+
+type UserRow = { id: number; nick: string; is_admin: boolean; trainer: string | null; color: string | null };
+const USER_COLUMNS = "id, nick, is_admin, trainer, color";
+
+function toUser(row: UserRow): User {
+  return { id: row.id, nick: row.nick, isAdmin: row.is_admin, trainer: row.trainer, color: row.color };
+}
 
 const COOKIE = "cq_session";
 const MAX_AGE = 60 * 60 * 24 * 30;
@@ -38,27 +46,38 @@ export function checkCredentials(nick: unknown, password: unknown): string | nul
   return null;
 }
 
-export async function createUser(nick: string, password: string): Promise<User | null> {
+export function checkCharacter(trainer: unknown, color: unknown): string | null {
+  if (!isTrainer(trainer)) return "Elige un entrenador.";
+  if (!isColor(color)) return "Elige un color.";
+  return null;
+}
+
+export async function createUser(nick: string, password: string, trainer: string | null = null, color: string | null = null): Promise<User | null> {
   const key = nick.toLowerCase();
   const admin = key === (process.env.ADMIN_NICK ?? "").toLowerCase();
   const hash = await bcrypt.hash(password, 10);
-  const rows = await sql<{ id: number; nick: string; is_admin: boolean }>(
-    `INSERT INTO users (nick, nick_key, password_hash, is_admin) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (nick_key) DO NOTHING RETURNING id, nick, is_admin`,
-    [nick, key, hash, admin],
+  const rows = await sql<UserRow>(
+    `INSERT INTO users (nick, nick_key, password_hash, is_admin, trainer, color) VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (nick_key) DO NOTHING RETURNING ${USER_COLUMNS}`,
+    [nick, key, hash, admin, trainer, color],
   );
-  return rows[0] ? { id: rows[0].id, nick: rows[0].nick, isAdmin: rows[0].is_admin } : null;
+  return rows[0] ? toUser(rows[0]) : null;
+}
+
+export async function updateCharacter(userId: number, trainer: string, color: string): Promise<User | null> {
+  const rows = await sql<UserRow>(`UPDATE users SET trainer = $2, color = $3 WHERE id = $1 RETURNING ${USER_COLUMNS}`, [userId, trainer, color]);
+  return rows[0] ? toUser(rows[0]) : null;
 }
 
 export async function verifyUser(nick: unknown, password: unknown): Promise<User | null> {
   if (typeof nick !== "string" || typeof password !== "string") return null;
-  const rows = await sql<{ id: number; nick: string; is_admin: boolean; password_hash: string }>(
-    "SELECT id, nick, is_admin, password_hash FROM users WHERE nick_key = $1",
+  const rows = await sql<UserRow & { password_hash: string }>(
+    `SELECT ${USER_COLUMNS}, password_hash FROM users WHERE nick_key = $1`,
     [nick.toLowerCase()],
   );
   const row = rows[0];
   if (!row || !(await bcrypt.compare(password, row.password_hash))) return null;
-  return { id: row.id, nick: row.nick, isAdmin: row.is_admin };
+  return toUser(row);
 }
 
 export async function sessionCookie(user: User): Promise<string> {
@@ -86,11 +105,8 @@ export async function currentUser(request: Request): Promise<User | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
-    const rows = await sql<{ id: number; nick: string; is_admin: boolean }>(
-      "SELECT id, nick, is_admin FROM users WHERE id = $1",
-      [payload.uid],
-    );
-    return rows[0] ? { id: rows[0].id, nick: rows[0].nick, isAdmin: rows[0].is_admin } : null;
+    const rows = await sql<UserRow>(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [payload.uid]);
+    return rows[0] ? toUser(rows[0]) : null;
   } catch {
     return null;
   }
@@ -109,11 +125,11 @@ export async function createDeviceToken(user: User): Promise<string> {
 export async function deviceUser(request: Request): Promise<User | null> {
   const header = request.headers.get("authorization") ?? "";
   if (!header.startsWith("Bearer ")) return null;
-  const rows = await sql<{ id: number; nick: string; is_admin: boolean }>(
+  const rows = await sql<UserRow>(
     `UPDATE devices SET last_seen = now() FROM users
      WHERE devices.token_hash = $1 AND users.id = devices.user_id
-     RETURNING users.id, users.nick, users.is_admin`,
+     RETURNING users.id, users.nick, users.is_admin, users.trainer, users.color`,
     [hashToken(header.slice(7).trim())],
   );
-  return rows[0] ? { id: rows[0].id, nick: rows[0].nick, isAdmin: rows[0].is_admin } : null;
+  return rows[0] ? toUser(rows[0]) : null;
 }

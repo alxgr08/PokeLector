@@ -77,9 +77,12 @@ const SCHEMA = [
   // Nombres únicos: los repetidos que ya existían conservan el original en el más antiguo y el resto lleva su número.
   `UPDATE lockes SET name = left(name, 32) || ' #' || id WHERE id NOT IN (SELECT min(id) FROM lockes GROUP BY lower(name))`,
   `CREATE UNIQUE INDEX IF NOT EXISTS lockes_name_unique ON lockes (lower(name))`,
+  // Personaje: entrenador elegido y color de su tarjeta.
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS trainer TEXT`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS color TEXT`,
 ];
 // Súbelo al cambiar SCHEMA: así cada arranque en frío hace una sola consulta en vez de todo el esquema.
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 const cache = globalThis as unknown as { cuadraloqueDb?: Promise<Query> | null };
 

@@ -8,8 +8,9 @@ import { LivePill, useLockeChannel } from "../../live";
 import { Party, Sprite } from "../../party";
 import { LockeStatus } from "../../home";
 import Shell from "../../shell";
+import { TrainerCard, tint } from "../../character";
 
-type Member = { id: number; nick: string; deaths: number; romName: string | null };
+type Member = { id: number; nick: string; trainer: string | null; color: string | null; deaths: number; romName: string | null };
 type Detail = { locke: Locke; members: Member[]; pending: { id: number; nick: string; kind: "invite" | "request" }[]; role: "owner" | "member" | "visitor"; myRequest: string | null };
 
 export default function LockeView() {
@@ -56,14 +57,15 @@ function LockePage({ id, me }: { id: number; me: Me }) {
 
       <section className="card">
         <h2>Jugadores ({members.length}/{locke.maxPlayers})</h2>
-        <ul className="lockes">
+        <ul className="members">
           {members.map((m) => (
             <li key={m.id}>
-              <div><b>{m.nick}</b>{m.nick === locke.owner && <span className="pill">creador</span>}<small className="muted">{m.romName ? `ROM: ${m.romName}` : "Sin ROM todavía"}</small></div>
-              <span className="actions">
-                {!open && <span className="muted">{m.deaths} muertes</span>}
-                {owner && m.nick !== locke.owner && <button className="link" onClick={() => act("kick", { userId: m.id }, `¿Quitar a ${m.nick} del Nuzlocke?`)}>Quitar</button>}
-              </span>
+              <TrainerCard nick={m.nick} trainer={m.trainer} color={m.color}>
+                {m.nick === locke.owner && <span className="pill">creador</span>}
+                <small>{m.romName ? `ROM: ${m.romName}` : "Sin ROM todavía"}</small>
+                {!open && <small>{m.deaths} muertes</small>}
+              </TrainerCard>
+              {owner && m.nick !== locke.owner && <button className="link" onClick={() => act("kick", { userId: m.id }, `¿Quitar a ${m.nick} del Nuzlocke?`)}>Quitar</button>}
             </li>
           ))}
         </ul>
@@ -157,8 +159,8 @@ function Live({ lockeId, closed, me, onDeath }: { lockeId: number; closed: boole
           <span>{mode !== "live" && <button className="link" onClick={load}>Actualizar</button>}<LivePill mode={mode} /></span>
         </div>
         {!teams ? <p className="muted">Cargando…</p> : teams.map((t) => (
-          <div key={t.id} className="member-team">
-            <h3>{t.nick}{t.romName && <small className="muted"> · {t.romName}</small>}</h3>
+          <div key={t.id} className="member-team" style={tint(t.color)}>
+            <h3><span className="tinted">{t.nick}</span>{t.romName && <small className="muted"> · {t.romName}</small>}</h3>
             {t.live || t.party ? <Party party={currentParty(t)} /> : <p className="muted">Aún sin equipo: abre PokeLector y elige este Nuzlocke.</p>}
           </div>
         ))}

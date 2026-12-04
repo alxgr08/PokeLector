@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ago, api, firstLoad, prefetch, type Locke, type Me } from "./api";
+import { CharacterSetup, TrainerCard, tint } from "./character";
 import Shell from "./shell";
 
 type Lists = { mine: Locke[]; invitations: Locke[]; open: (Locke & { requested: boolean })[] };
 
 export default function Home() {
   useEffect(() => prefetch("/api/lockes"), []);
-  return <Shell>{(me) => <Profile me={me} />}</Shell>;
+  return <Shell>{(me, reload) => <Profile me={me} reload={reload} />}</Shell>;
 }
 
 export function LockeStatus({ locke }: { locke: Locke }) {
@@ -19,8 +20,9 @@ export function LockeStatus({ locke }: { locke: Locke }) {
     : <span className="pill">Abierto · {locke.members}/{locke.maxPlayers}</span>;
 }
 
-function Profile({ me }: { me: Me }) {
+function Profile({ me, reload }: { me: Me; reload: () => void }) {
   const router = useRouter();
+  const [editing, setEditing] = useState(false);
   const [lists, setLists] = useState<Lists | null>(null);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
@@ -53,8 +55,15 @@ function Profile({ me }: { me: Me }) {
 
   return (
     <>
-      <section className="hero">
-        <h1>Bienvenido, <span className="accent">{me.user.nick}</span></h1>
+      <section className="hero profile" style={tint(me.user.color)}>
+        <div className="profile-head">
+          <TrainerCard nick={me.user.nick} trainer={me.user.trainer} color={me.user.color} size="sm" />
+          <div>
+            <h1>Bienvenido, <span className="tinted">{me.user.nick}</span></h1>
+            {!editing && <button className="link" onClick={() => setEditing(true)}>Editar personaje</button>}
+          </div>
+        </div>
+        {editing && <CharacterSetup user={me.user} onDone={() => { setEditing(false); reload(); }} onCancel={() => setEditing(false)} />}
         <div className="stats">
           <div className="stat"><b>{me.deaths}</b><span>muertes registradas</span></div>
           <div className={`stat ${me.device.linked ? "ok" : "warn"}`}>

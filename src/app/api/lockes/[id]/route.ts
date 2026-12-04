@@ -16,7 +16,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/lockes/[id]"
   const member = await isMember(locke.id, user.id);
   const owner = locke.owner_id === user.id;
   const members = await sql(
-    `SELECT u.id, u.nick, m.joined_at AS "joinedAt",
+    `SELECT u.id, u.nick, u.trainer, u.color, m.joined_at AS "joinedAt",
        m.rom_name AS "romName",
        (SELECT count(*)::int FROM deaths d WHERE d.user_id = u.id AND d.locke_id = $1 AND $2::timestamptz IS NOT NULL AND d.received_at >= $2) AS deaths
      FROM locke_members m JOIN users u ON u.id = m.user_id WHERE m.locke_id = $1 ORDER BY m.joined_at`,
