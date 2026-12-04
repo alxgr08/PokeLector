@@ -30,7 +30,7 @@ export async function publish(name: string, id: string, data: unknown): Promise<
 }
 
 // Token de solo lectura del canal para el navegador: la clave de Ably nunca sale del servidor.
-export async function subscribeToken(): Promise<{ token: string; expires: number } | null> {
+export async function subscribeToken(clientId: string): Promise<{ token: string; expires: number } | null> {
   const apiKey = key();
   if (!apiKey) return null;
   const keyName = apiKey.slice(0, apiKey.indexOf(":"));
@@ -42,6 +42,7 @@ export async function subscribeToken(): Promise<{ token: string; expires: number
       timestamp: Date.now(),
       nonce: randomBytes(16).toString("hex"),
       ttl: 3600000,
+      clientId,
       capability: JSON.stringify({ [CHANNEL]: ["subscribe"] }),
     }),
   });
