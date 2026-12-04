@@ -52,13 +52,20 @@ export async function invitationsFor(userId: number): Promise<LockeRow[]> {
   );
 }
 
-// Lockes en curso del jugador: a ellos se envía cada muerte que detecta su PokeLector.
-export async function activeLockeIds(userId: number): Promise<number[]> {
-  const rows = await sql<{ id: number }>(
-    `SELECT l.id FROM lockes l JOIN locke_members m ON m.locke_id = l.id WHERE m.user_id = $1 AND l.status = 'closed'`,
-    [userId],
-  );
-  return rows.map((r) => r.id);
+export async function createLocke(userId: number, name: unknown, max: unknown): Promise<{ id: number } | string> {
+  const title = typeof name === "string" ? name.trim() : "";
+  if (title.length < 3 || title.length > 40) return "El nombre del Nuzlocke debe tener de 3 a 40 caracteres.";
+  if (typeof max !== "number" || !Number.isInteger(max) || max < 1 || max > 4) return "Un Nuzlocke admite de 1 a 4 jugadores.";
+  const [locke] = await sql<{ id: number }>("INSERT INTO lockes (name, owner_id, max_players) VALUES ($1, $2, $3) RETURNING id", [title, userId, max]);
+  await sql("INSERT INTO locke_members (locke_id, user_id) VALUES ($1, $2)", [locke.id, userId]);
+  return { id: locke.id };
+}
+
+// Nuzlocke al que el programa envía datos: el jugador debe ser miembro.
+export async function deviceLocke(lockeId: unknown, userId: number) {
+  if (typeof lockeId !== "number" || !Number.isInteger(lockeId)) return null;
+  const locke = await getLocke(lockeId);
+  return locke && (await isMember(locke.id, userId)) ? locke : null;
 }
 
 // Añade al jugador solo si el locke sigue abierto y tiene sitio. Devuelve false si no pudo entrar.

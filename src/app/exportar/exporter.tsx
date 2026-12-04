@@ -2,14 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ago, api, type Locke } from "../api";
+import { ago, api, currentParty, type Locke, type Mon, type Team } from "../api";
+import { LivePill, useLockeChannel } from "../live";
+import { Party } from "../party";
 import Shell from "../shell";
-
-type Mon = { slot: number; nickname: string | null; species: number; speciesName: string | null; level: number };
-type Team = {
-  id: number; nick: string; saveName: string | null; savedAt: string | null; uploadedAt: string | null;
-  format: string | null; legal: boolean | null; showdown: string | null; issues: string[] | null; party: Mon[] | null;
-};
 
 export default function Exporter() {
   return <Shell>{() => <Teams />}</Shell>;
@@ -18,8 +14,6 @@ export default function Exporter() {
 function Teams() {
   const [lockes, setLockes] = useState<Locke[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
-  const [loaded, setLoaded] = useState<{ id: number; teams: Team[] } | null>(null);
-  const teams = loaded && loaded.id === selected ? loaded.teams : null;
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -29,16 +23,12 @@ function Teams() {
     }).catch((e: Error) => setError(e.message));
   }, []);
 
-  const load = useCallback((id: number) =>
-    api<{ teams: Team[] }>(`/api/lockes/${id}/teams`).then((d) => setLoaded({ id, teams: d.teams })).catch((e: Error) => setError(e.message)), []);
-  useEffect(() => { if (selected) load(selected); }, [selected, load]);
-
   return (
     <>
       <section className="hero">
         <h1>Exportar equipo</h1>
         <p className="muted">
-          PokeLector envía el equipo de tu último guardado cada vez que guardas la partida. Elige el Nuzlocke y copia el equipo para Pokémon Showdown.
+          Tu equipo se ve en vivo mientras juegas. El texto para Pokémon Showdown sale de tu último guardado: guarda la partida y aparecerá aquí.
         </p>
       </section>
       {error && <p className="error banner">{error}</p>}
@@ -47,18 +37,35 @@ function Teams() {
       ) : (
         <>
           <section className="card">
-            <form className="inline" onSubmit={(e) => e.preventDefault()}>
-              <label>Nuzlocke
-                <select value={selected ?? ""} onChange={(e) => setSelected(Number(e.target.value))}>
-                  {lockes.map((l) => <option key={l.id} value={l.id}>{l.name}{l.status === "closed" ? " · en curso" : ""}</option>)}
-                </select>
-              </label>
-              {selected && <button type="button" className="link" onClick={() => load(selected)}>Actualizar</button>}
-            </form>
+            <label>Nuzlocke
+              <select value={selected ?? ""} onChange={(e) => setSelected(Number(e.target.value))}>
+                {lockes.map((l) => <option key={l.id} value={l.id}>{l.name}{l.status === "closed" ? " · en curso" : ""}</option>)}
+              </select>
+            </label>
           </section>
-          {!teams ? <p className="muted">Cargando equipos…</p> : teams.map((t) => <TeamCard key={t.id} team={t} />)}
+          {selected && <LockeTeams key={selected} lockeId={selected} />}
         </>
       )}
+    </>
+  );
+}
+
+function LockeTeams({ lockeId }: { lockeId: number }) {
+  const [teams, setTeams] = useState<Team[] | null>(null);
+  const load = useCallback(() => api<{ teams: Team[] }>(`/api/lockes/${lockeId}/teams`).then((d) => setTeams(d.teams)).catch(() => undefined), [lockeId]);
+  useEffect(() => { load(); }, [load]);
+  const mode = useLockeChannel(lockeId, (name, data) => {
+    if (name !== "team") return;
+    const update = data as { userId: number; live?: Mon[]; liveAt?: string };
+    if (update.live) setTeams((list) => list?.map((t) => (t.id === update.userId ? { ...t, live: update.live!, liveAt: update.liveAt ?? new Date().toISOString() } : t)) ?? null);
+    else load();
+  }, load);
+
+  if (!teams) return <p className="muted">Cargando equipos…</p>;
+  return (
+    <>
+      <div className="row"><span /><LivePill mode={mode} /></div>
+      {teams.map((t) => <TeamCard key={t.id} team={t} />)}
     </>
   );
 }
@@ -66,39 +73,35 @@ function Teams() {
 function TeamCard({ team }: { team: Team }) {
   const [copied, setCopied] = useState(false);
   const copy = () => navigator.clipboard.writeText(team.showdown ?? "").then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
+  const party = currentParty(team);
 
   return (
     <section className="card team">
       <div className="row">
-        <h2>{team.nick}</h2>
+        <h2>{team.nick}{team.romName && <small className="muted"> · {team.romName}</small>}</h2>
         {team.uploadedAt && (team.legal
           ? <span className="pill on">Válido en {team.format}</span>
           : <span className="pill off">Revisar antes de usar</span>)}
       </div>
-      {!team.uploadedAt ? (
-        <p className="muted">Todavía no hay equipo: abre PokeLector y guarda la partida dentro del juego.</p>
+      {party.length === 0 && !team.uploadedAt ? (
+        <p className="muted">Todavía no hay equipo: abre PokeLector, elige este Nuzlocke y juega.</p>
       ) : (
         <>
-          <p className="muted small-text">
-            Guardado {ago(team.savedAt)}{team.saveName ? ` · ${team.saveName}` : ""} · recibido {ago(team.uploadedAt)}
-          </p>
-          <ul className="party">
-            {(team.party ?? []).map((m) => (
-              <li key={m.slot}>
-                <b>{m.nickname && m.nickname !== m.speciesName ? m.nickname : m.speciesName ?? `#${m.species}`}</b>
-                <small>{m.nickname && m.nickname !== m.speciesName ? `${m.speciesName ?? `#${m.species}`} · ` : ""}Nv {m.level}</small>
-              </li>
-            ))}
-          </ul>
-          {(team.issues ?? []).length > 0 && (
-            <ul className="issues">{team.issues!.map((x) => <li key={x}>{x}</li>)}</ul>
-          )}
-          {team.showdown ? (
+          <Party party={party} />
+          {team.uploadedAt ? (
             <>
-              <textarea readOnly value={team.showdown} rows={Math.min(24, team.showdown.split("\n").length + 1)} onFocus={(e) => e.target.select()} />
-              <button className="primary" onClick={copy}>{copied ? "¡Copiado!" : "Copiar para Showdown"}</button>
+              <p className="muted small-text">
+                Texto de Showdown del guardado de {ago(team.savedAt)}{team.saveName ? ` · ${team.saveName}` : ""}
+              </p>
+              {(team.issues ?? []).length > 0 && <ul className="issues">{team.issues!.map((x) => <li key={x}>{x}</li>)}</ul>}
+              {team.showdown ? (
+                <>
+                  <textarea readOnly value={team.showdown} rows={Math.min(24, team.showdown.split("\n").length + 1)} onFocus={(e) => e.target.select()} />
+                  <button className="primary" onClick={copy}>{copied ? "¡Copiado!" : "Copiar para Showdown"}</button>
+                </>
+              ) : <p className="muted">No se pudo generar el texto de Showdown para este equipo.</p>}
             </>
-          ) : <p className="muted">No se pudo generar el texto de Showdown para este equipo.</p>}
+          ) : <p className="muted small-text">Guarda la partida dentro del juego para generar el texto de Showdown.</p>}
         </>
       )}
     </section>

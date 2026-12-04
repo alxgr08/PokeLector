@@ -15,7 +15,7 @@ export default function Shell({ children }: { children: (me: Me, reload: () => v
   return (
     <main className="shell">
       <header className="top">
-        <Link className="brand" href="/"><Image src="/emblema.png" alt="" width={28} height={28} unoptimized />Creador de Nuzlocke Pokémon</Link>
+        <Link className="brand" href="/"><Image src="/faro.png" alt="" width={34} height={34} unoptimized /><span>Creador de Nuzlocke Pokémon</span></Link>
         {me && (
           <nav>
             <span className="muted">{me.user.nick}</span>

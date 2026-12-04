@@ -1,6 +1,6 @@
 import { currentUser, deviceUser, fail, json, readBody } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { activeLockeIds } from "@/lib/lockes";
+import { deviceLocke } from "@/lib/lockes";
 import { lockeChannel, publish } from "@/lib/realtime";
 
 function int(value: unknown, min: number, max: number) {
@@ -20,18 +20,18 @@ export async function POST(request: Request) {
   const time = typeof body?.time === "string" ? new Date(body.time) : null;
   if (!eventId || nickname === null || !pid || !species || !level || !slot || !time || Number.isNaN(time.getTime()))
     return fail("Datos de muerte inválidos.");
+  // La muerte pertenece al Nuzlocke que el jugador eligió en PokeLector.
+  const locke = await deviceLocke(body?.lockeId, user.id);
+  if (!locke) return fail("Elige en PokeLector un Nuzlocke del que seas miembro.", 403);
   const rows = await sql(
-    `INSERT INTO deaths (user_id, event_id, nickname, species, species_name, level, slot, pid, died_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (event_id) DO NOTHING RETURNING id`,
-    [user.id, eventId, nickname, species, speciesName, level, slot, pid, time.toISOString()],
+    `INSERT INTO deaths (user_id, locke_id, event_id, nickname, species, species_name, level, slot, pid, died_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (event_id) DO NOTHING RETURNING id`,
+    [user.id, locke.id, eventId, nickname, species, speciesName, level, slot, pid, time.toISOString()],
   );
-  // La muerte se avisa en todos los lockes en curso del jugador.
-  let realtime = rows.length === 0 ? "duplicate" : "sin Nuzlocke en curso";
-  if (rows.length > 0) {
+  let realtime = rows.length === 0 ? "duplicate" : "Nuzlocke sin empezar";
+  if (rows.length > 0 && locke.status === "closed") {
     const death = { id: rows[0].id, player: user.nick, nickname, species, speciesName, level, slot, diedAt: time.toISOString() };
-    const lockes = await activeLockeIds(user.id);
-    const results = await Promise.all(lockes.map((id) => publish(lockeChannel(id), "death", death)));
-    if (results.length > 0) realtime = results.every((r) => r === "ok") ? "ok" : results.join("; ");
+    realtime = await publish(lockeChannel(locke.id), "death", death);
   }
   return json({ ok: true, duplicate: rows.length === 0, realtime });
 }

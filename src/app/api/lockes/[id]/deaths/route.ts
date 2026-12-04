@@ -12,8 +12,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/lockes/[id]/
   const deaths = await sql(
     `SELECT d.id, u.nick AS player, d.nickname, d.species, d.species_name AS "speciesName", d.level, d.slot, d.died_at AS "diedAt"
      FROM deaths d JOIN users u ON u.id = d.user_id
-     JOIN locke_members m ON m.user_id = d.user_id AND m.locke_id = $1
-     WHERE d.received_at >= $2 ORDER BY d.id DESC LIMIT 100`,
+     WHERE d.locke_id = $1 AND d.received_at >= $2 ORDER BY d.id DESC LIMIT 100`,
     [locke.id, locke.started_at],
   );
   return json({ deaths });

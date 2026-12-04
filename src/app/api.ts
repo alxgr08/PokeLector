@@ -24,3 +24,23 @@ export function ago(iso: string | null): string {
   if (seconds < 86400) return `hace ${Math.round(seconds / 3600)} h`;
   return new Date(iso).toLocaleDateString("es");
 }
+
+export type Mon = { slot: number; nickname: string | null; species: number; speciesName: string | null; level: number; down?: boolean };
+export type Team = {
+  id: number; nick: string; romName: string | null; saveName: string | null; savedAt: string | null; uploadedAt: string | null;
+  format: string | null; legal: boolean | null; showdown: string | null; issues: string[] | null; party: Mon[] | null;
+  live: Mon[] | null; liveAt: string | null;
+};
+
+// Los sprites se llaman como la especie, en minúsculas y sin signos: "Mr. Mime" → mrmime, "Nidoran♀" → nidoranf.
+export function spriteSlug(name: string | null): string | null {
+  if (!name) return null;
+  const slug = name.replace(/♀/g, "f").replace(/♂/g, "m").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return slug || null;
+}
+
+// Equipo a mostrar: el de la partida en vivo si es más reciente que el último guardado.
+export function currentParty(t: Team): Mon[] {
+  const live = t.live && t.liveAt && (!t.uploadedAt || t.liveAt >= t.uploadedAt) ? t.live : null;
+  return live ?? t.party ?? [];
+}

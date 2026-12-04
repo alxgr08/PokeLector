@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api, monName, type Death, type Locke, type Me } from "../../api";
+import { useCallback, useEffect, useState } from "react";
+import { api, currentParty, monName, type Death, type Locke, type Me, type Mon, type Team } from "../../api";
+import { LivePill, useLockeChannel } from "../../live";
+import { Party, Sprite } from "../../party";
 import { LockeStatus } from "../../home";
 import Shell from "../../shell";
 
-type Member = { id: number; nick: string; deaths: number };
+type Member = { id: number; nick: string; deaths: number; romName: string | null };
 type Detail = { locke: Locke; members: Member[]; pending: { id: number; nick: string; kind: "invite" | "request" }[]; role: "owner" | "member" | "visitor"; myRequest: string | null };
-const REALTIME_SSE = "https://main.realtime.ably.net/sse";
 
 export default function LockeView() {
   const { id } = useParams<{ id: string }>();
@@ -58,7 +59,7 @@ function LockePage({ id, me }: { id: number; me: Me }) {
         <ul className="lockes">
           {members.map((m) => (
             <li key={m.id}>
-              <div><b>{m.nick}</b>{m.nick === locke.owner && <span className="pill">creador</span>}</div>
+              <div><b>{m.nick}</b>{m.nick === locke.owner && <span className="pill">creador</span>}<small className="muted">{m.romName ? `ROM: ${m.romName}` : "Sin ROM todavía"}</small></div>
               <span className="actions">
                 {!open && <span className="muted">{m.deaths} muertes</span>}
                 {open && owner && m.nick !== locke.owner && <button className="link" onClick={() => act("kick", { userId: m.id })}>Quitar</button>}
@@ -103,90 +104,69 @@ function LockePage({ id, me }: { id: number; me: Me }) {
         </section>
       )}
 
-      {!open && role !== "visitor" && <Feed lockeId={locke.id} me={me} onDeath={load} />}
+      {role !== "visitor" && <Live lockeId={locke.id} closed={!open} me={me} onDeath={load} />}
     </>
   );
 }
 
-// Muertes del locke en tiempo real: carga una vez y luego solo escucha a Ably, sin consultar la base de datos.
-function Feed({ lockeId, me, onDeath }: { lockeId: number; me: Me; onDeath: () => void }) {
+// Equipos y muertes del Nuzlocke en tiempo real: carga una vez y luego solo escucha el canal, sin consultar la base de datos.
+function Live({ lockeId, closed, me, onDeath }: { lockeId: number; closed: boolean; me: Me; onDeath: () => void }) {
   const [deaths, setDeaths] = useState<Death[]>([]);
-  const [mode, setMode] = useState<"connecting" | "live" | "manual" | "offline">("connecting");
+  const [teams, setTeams] = useState<Team[] | null>(null);
   const [fresh, setFresh] = useState<number | null>(null);
-  const liveRef = useRef(false);
 
-  const load = useCallback(() =>
-    api<{ deaths: Death[] }>(`/api/lockes/${lockeId}/deaths`).then((d) => setDeaths(d.deaths)).catch(() => setMode("offline")), [lockeId]);
+  const load = useCallback(() => Promise.all([
+    api<{ teams: Team[] }>(`/api/lockes/${lockeId}/teams`).then((d) => setTeams(d.teams)),
+    closed ? api<{ deaths: Death[] }>(`/api/lockes/${lockeId}/deaths`).then((d) => setDeaths(d.deaths)) : null,
+  ]).catch(() => undefined), [lockeId, closed]);
+  useEffect(() => { load(); }, [load]);
 
-  const receive = useCallback((death: Death) => {
-    setDeaths((list) => (list.some((d) => d.id === death.id) ? list : [death, ...list].slice(0, 100)));
-    setFresh(death.id);
-    onDeath();
-  }, [onDeath]);
-
-  useEffect(() => {
-    let source: EventSource | null = null;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let closed = false;
-    let dropped = false;
-
-    async function connect() {
-      source?.close();
-      if (closed) return;
-      try {
-        const rt = await api<{ enabled: boolean; channel?: string; token?: string; expires?: number }>(`/api/realtime?locke=${lockeId}`);
-        if (!rt.enabled || !rt.token) { liveRef.current = false; setMode("manual"); return; }
-        source = new EventSource(`${REALTIME_SSE}?v=1.2&channels=${encodeURIComponent(rt.channel!)}&accessToken=${encodeURIComponent(rt.token)}`);
-        source.onopen = () => { liveRef.current = true; setMode("live"); if (dropped) { dropped = false; load(); } };
-        source.onmessage = (event) => {
-          try {
-            const envelope = JSON.parse(event.data);
-            const data = typeof envelope.data === "string" ? JSON.parse(envelope.data) : envelope.data;
-            if (envelope.name === "death" && data) receive(data as Death);
-          } catch { /* mensaje ajeno */ }
-        };
-        source.onerror = () => {
-          liveRef.current = false; dropped = true; setMode("offline"); source?.close();
-          timer = setTimeout(connect, 10000);
-        };
-        timer = setTimeout(connect, Math.max(60000, (rt.expires ?? Date.now() + 3600000) - Date.now() - 120000));
-      } catch {
-        setMode("offline");
-        timer = setTimeout(connect, 30000);
-      }
+  const mode = useLockeChannel(lockeId, (name, data) => {
+    if (name === "death") {
+      const death = data as Death;
+      setDeaths((list) => (list.some((d) => d.id === death.id) ? list : [death, ...list].slice(0, 100)));
+      setFresh(death.id);
+      onDeath();
+    } else if (name === "team") {
+      const update = data as { userId: number; live?: Mon[]; liveAt?: string };
+      if (update.live) setTeams((list) => list?.map((t) => (t.id === update.userId ? { ...t, live: update.live!, liveAt: update.liveAt ?? new Date().toISOString() } : t)) ?? null);
+      else load();
     }
-
-    load().then(connect);
-    const wake = () => { if (document.visibilityState === "visible" && !liveRef.current) load(); };
-    document.addEventListener("visibilitychange", wake);
-    return () => { closed = true; clearTimeout(timer); source?.close(); document.removeEventListener("visibilitychange", wake); };
-  }, [load, receive, lockeId]);
-
-  const pill = { connecting: ["", "Conectando…"], live: ["on", "● En vivo"], manual: ["off", "Se actualiza al abrir"], offline: ["off", "Sin conexión"] }[mode];
+  }, load);
 
   return (
-    <section className="card">
-      <div className="row">
-        <h2>Muertes del Nuzlocke</h2>
-        <span>
-          {mode !== "live" && <button className="link" onClick={load}>Actualizar</button>}
-          <span className={`pill ${pill[0]}`}>{pill[1]}</span>
-        </span>
-      </div>
-      {deaths.length === 0 ? <p className="muted">Nadie ha perdido un Pokémon todavía.</p> : (
-        <ul className="feed">
-          {deaths.map((d) => (
-            <li key={d.id} className={d.id === fresh ? "fresh" : ""}>
-              <span className={`player ${d.player === me.user.nick ? "me" : ""}`}>{d.player}</span>
-              <span className="mon">
-                <b>{monName(d)}</b> se ha debilitado
-                <small>Nv {d.level} · slot {d.slot}</small>
-              </span>
-              <time dateTime={d.diedAt}>{new Date(d.diedAt).toLocaleString("es")}</time>
-            </li>
-          ))}
-        </ul>
+    <>
+      <section className="card">
+        <div className="row">
+          <h2>Equipos</h2>
+          <span>{mode !== "live" && <button className="link" onClick={load}>Actualizar</button>}<LivePill mode={mode} /></span>
+        </div>
+        {!teams ? <p className="muted">Cargando…</p> : teams.map((t) => (
+          <div key={t.id} className="member-team">
+            <h3>{t.nick}{t.romName && <small className="muted"> · {t.romName}</small>}</h3>
+            {t.live || t.party ? <Party party={currentParty(t)} /> : <p className="muted">Aún sin equipo: abre PokeLector y elige este Nuzlocke.</p>}
+          </div>
+        ))}
+      </section>
+      {closed && (
+        <section className="card">
+          <h2>Muertes del Nuzlocke</h2>
+          {deaths.length === 0 ? <p className="muted">Nadie ha perdido un Pokémon todavía.</p> : (
+            <ul className="feed">
+              {deaths.map((d) => (
+                <li key={d.id} className={d.id === fresh ? "fresh" : ""}>
+                  <Sprite name={d.speciesName} kind="icons" size={36} />
+                  <span className="mon">
+                    <span><b className={`player ${d.player === me.user.nick ? "me" : ""}`}>{d.player}</b> · <b>{monName(d)}</b> se ha debilitado</span>
+                    <small>Nv {d.level} · slot {d.slot}</small>
+                  </span>
+                  <time dateTime={d.diedAt}>{new Date(d.diedAt).toLocaleString("es")}</time>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
-    </section>
+    </>
   );
 }

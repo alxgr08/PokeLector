@@ -18,7 +18,8 @@ export async function GET(request: Request, ctx: RouteContext<"/api/lockes/[id]"
   if (!member && locke.status !== "open") return fail("Este Nuzlocke ya está cerrado.", 403);
   const members = await sql(
     `SELECT u.id, u.nick, m.joined_at AS "joinedAt",
-       (SELECT count(*)::int FROM deaths d WHERE d.user_id = u.id AND $2::timestamptz IS NOT NULL AND d.received_at >= $2) AS deaths
+       m.rom_name AS "romName",
+       (SELECT count(*)::int FROM deaths d WHERE d.user_id = u.id AND d.locke_id = $1 AND $2::timestamptz IS NOT NULL AND d.received_at >= $2) AS deaths
      FROM locke_members m JOIN users u ON u.id = m.user_id WHERE m.locke_id = $1 ORDER BY m.joined_at`,
     [locke.id, locke.started_at],
   );
@@ -82,14 +83,6 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
     }
     case "close": {
       if (!owner) return "Solo el creador puede cerrar el Nuzlocke.";
-      const [busy] = await sql<{ nick: string }>(
-        `SELECT u.nick FROM locke_members m JOIN users u ON u.id = m.user_id
-         WHERE m.locke_id = $1 AND EXISTS (
-           SELECT 1 FROM locke_members m2 JOIN lockes l2 ON l2.id = m2.locke_id
-           WHERE m2.user_id = m.user_id AND l2.status = 'closed' AND l2.id <> $1)`,
-        [locke.id],
-      );
-      if (busy) return `${busy.nick} ya está jugando otro locke en curso.`;
       await sql("UPDATE lockes SET status = 'closed', started_at = now() WHERE id = $1 AND status = 'open'", [locke.id]);
       await sql("DELETE FROM locke_requests WHERE locke_id = $1", [locke.id]);
       return null;

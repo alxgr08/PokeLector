@@ -32,17 +32,6 @@ const SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS deaths_recent ON deaths (id DESC)`,
   `ALTER TABLE deaths ADD COLUMN IF NOT EXISTS species_name TEXT`,
-  `CREATE TABLE IF NOT EXISTS teams (
-    user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    save_name TEXT,
-    saved_at TIMESTAMPTZ,
-    uploaded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    format TEXT,
-    legal BOOLEAN NOT NULL DEFAULT FALSE,
-    showdown TEXT,
-    issues JSONB NOT NULL DEFAULT '[]',
-    party JSONB NOT NULL DEFAULT '[]'
-  )`,
   `CREATE TABLE IF NOT EXISTS lockes (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
@@ -65,7 +54,29 @@ const SCHEMA = [
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (locke_id, user_id)
   )`,
+  // Cada jugador juega un Nuzlocke con una ROM concreta: sus muertes y su equipo van solo a ese Nuzlocke.
+  `ALTER TABLE locke_members ADD COLUMN IF NOT EXISTS rom_name TEXT`,
+  `ALTER TABLE locke_members ADD COLUMN IF NOT EXISTS rom_key TEXT`,
+  `ALTER TABLE deaths ADD COLUMN IF NOT EXISTS locke_id INT REFERENCES lockes(id) ON DELETE SET NULL`,
+  `CREATE INDEX IF NOT EXISTS deaths_locke ON deaths (locke_id, id DESC)`,
+  `CREATE TABLE IF NOT EXISTS locke_teams (
+    locke_id INT NOT NULL REFERENCES lockes(id) ON DELETE CASCADE,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    save_name TEXT,
+    saved_at TIMESTAMPTZ,
+    uploaded_at TIMESTAMPTZ,
+    format TEXT,
+    legal BOOLEAN NOT NULL DEFAULT FALSE,
+    showdown TEXT,
+    issues JSONB NOT NULL DEFAULT '[]',
+    party JSONB NOT NULL DEFAULT '[]',
+    live_party JSONB,
+    live_at TIMESTAMPTZ,
+    PRIMARY KEY (locke_id, user_id)
+  )`,
 ];
+// Súbelo al cambiar SCHEMA: así cada arranque en frío hace una sola consulta en vez de todo el esquema.
+const SCHEMA_VERSION = 5;
 
 const cache = globalThis as unknown as { cuadraloqueDb?: Promise<Query> | null };
 
@@ -90,7 +101,13 @@ async function connect(): Promise<Query> {
     const db = new PGlite(dir);
     query = async (text, params = []) => (await db.query<Row>(text, params)).rows;
   }
-  for (const statement of SCHEMA) await query(statement);
+  const current = await query("SELECT version FROM schema_meta").catch(() => []);
+  if (current[0]?.version !== SCHEMA_VERSION) {
+    for (const statement of SCHEMA) await query(statement);
+    await query("CREATE TABLE IF NOT EXISTS schema_meta (version INT NOT NULL)");
+    await query("DELETE FROM schema_meta");
+    await query("INSERT INTO schema_meta (version) VALUES ($1)", [SCHEMA_VERSION]);
+  }
   return query;
 }
 

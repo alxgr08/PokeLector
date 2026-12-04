@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { api } from "./api";
 
@@ -22,7 +23,8 @@ export default function Auth({ onDone }: { onDone: () => void }) {
 
   return (
     <section className="card auth">
-      <h1>Bienvenido a Creador de Nuzlocke Pokémon</h1>
+      <Image className="auth-logo" src="/faro.png" alt="" width={120} height={120} unoptimized priority />
+      <h1>Creador de Nuzlocke <span className="accent">Pokémon</span></h1>
       <p className="muted">Entra con tu nick o crea uno nuevo. Es la misma cuenta que usas en PokeLector.</p>
       <div className="tabs">
         <button className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Entrar</button>
