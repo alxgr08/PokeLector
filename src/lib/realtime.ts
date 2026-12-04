@@ -3,7 +3,8 @@
 // La app de Ably exige clientes identificados, así que tanto publicar como suscribirse usan tokens con clientId.
 import { randomBytes } from "node:crypto";
 
-export const CHANNEL = "cuadraloque";
+// Un canal por locke: solo sus miembros reciben un token para escucharlo.
+export const lockeChannel = (id: number) => `locke:${id}`;
 const HOST = "https://main.realtime.ably.net";
 type Token = { token: string; expires: number };
 
@@ -12,7 +13,7 @@ function key() {
   return value && value.includes(":") ? value : null;
 }
 
-async function requestToken(apiKey: string, clientId: string, operations: string[]): Promise<Token> {
+async function requestToken(apiKey: string, clientId: string, capability: Record<string, string[]>): Promise<Token> {
   const keyName = apiKey.slice(0, apiKey.indexOf(":"));
   const response = await fetch(`${HOST}/keys/${encodeURIComponent(keyName)}/requestToken`, {
     method: "POST",
@@ -23,7 +24,7 @@ async function requestToken(apiKey: string, clientId: string, operations: string
       nonce: randomBytes(16).toString("hex"),
       ttl: 3600000,
       clientId,
-      capability: JSON.stringify({ [CHANNEL]: operations }),
+      capability: JSON.stringify(capability),
     }),
   });
   if (!response.ok) throw new Error(`Ably token ${response.status}: ${(await response.text()).slice(0, 200)}`);
@@ -34,12 +35,12 @@ async function requestToken(apiKey: string, clientId: string, operations: string
 let publisher: Token | null = null;
 
 // Devuelve "ok", "off" (sin clave) o el error de Ably, para poder diagnosticarlo desde fuera.
-export async function publish(name: string, data: unknown): Promise<string> {
+export async function publish(channel: string, name: string, data: unknown): Promise<string> {
   const apiKey = key();
   if (!apiKey) return "off";
   try {
-    if (!publisher || publisher.expires - Date.now() < 60000) publisher = await requestToken(apiKey, "cuadraloque", ["publish"]);
-    const response = await fetch(`${HOST}/channels/${CHANNEL}/messages`, {
+    if (!publisher || publisher.expires - Date.now() < 60000) publisher = await requestToken(apiKey, "cuadraloque", { "locke:*": ["publish"] });
+    const response = await fetch(`${HOST}/channels/${encodeURIComponent(channel)}/messages`, {
       method: "POST",
       headers: { Authorization: "Bearer " + Buffer.from(publisher.token).toString("base64"), "Content-Type": "application/json" },
       body: JSON.stringify({ name, data: JSON.stringify(data), encoding: "json" }),
@@ -56,7 +57,7 @@ export async function publish(name: string, data: unknown): Promise<string> {
 }
 
 // Token de solo lectura del canal para el navegador: la clave de Ably nunca sale del servidor.
-export async function subscribeToken(clientId: string): Promise<Token | null> {
+export async function subscribeToken(clientId: string, channel: string): Promise<Token | null> {
   const apiKey = key();
-  return apiKey ? requestToken(apiKey, clientId, ["subscribe"]) : null;
+  return apiKey ? requestToken(apiKey, clientId, { [channel]: ["subscribe"] }) : null;
 }

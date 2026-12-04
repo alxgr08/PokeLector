@@ -1,5 +1,7 @@
 export type User = { id: number; nick: string; isAdmin: boolean };
 export type Death = { id: number; player: string; nickname: string; species: number; level: number; slot: number; diedAt: string };
+export type Locke = { id: number; name: string; owner: string; maxPlayers: number; status: "open" | "closed"; startedAt: string | null; members: number };
+export type Me = { user: User; deaths: number; device: { linked: boolean; lastSeen: string | null } };
 
 export async function api<T>(path: string, init?: RequestInit & { body?: string }): Promise<T> {
   const response = await fetch(path, { ...init, headers: { "Content-Type": "application/json" }, cache: "no-store" });

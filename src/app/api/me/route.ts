@@ -8,5 +8,6 @@ export async function GET(request: Request) {
     "SELECT count(*)::int AS devices, max(last_seen) AS last_seen FROM devices WHERE user_id = $1",
     [user.id],
   );
-  return json({ user, device: { linked: device.devices > 0, lastSeen: device.last_seen } });
+  const [deaths] = await sql<{ total: number }>("SELECT count(*)::int AS total FROM deaths WHERE user_id = $1", [user.id]);
+  return json({ user, deaths: deaths.total, device: { linked: device.devices > 0, lastSeen: device.last_seen } });
 }

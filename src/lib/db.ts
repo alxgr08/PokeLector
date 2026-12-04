@@ -31,6 +31,28 @@ const SCHEMA = [
     received_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS deaths_recent ON deaths (id DESC)`,
+  `CREATE TABLE IF NOT EXISTS lockes (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    owner_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    max_players INT NOT NULL CHECK (max_players BETWEEN 1 AND 4),
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    started_at TIMESTAMPTZ
+  )`,
+  `CREATE TABLE IF NOT EXISTS locke_members (
+    locke_id INT NOT NULL REFERENCES lockes(id) ON DELETE CASCADE,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (locke_id, user_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS locke_requests (
+    locke_id INT NOT NULL REFERENCES lockes(id) ON DELETE CASCADE,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('invite', 'request')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (locke_id, user_id)
+  )`,
 ];
 
 const cache = globalThis as unknown as { cuadraloqueDb?: Promise<Query> | null };

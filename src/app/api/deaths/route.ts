@@ -1,6 +1,7 @@
 import { currentUser, deviceUser, fail, json, readBody } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { publish } from "@/lib/realtime";
+import { activeLockeIds } from "@/lib/lockes";
+import { lockeChannel, publish } from "@/lib/realtime";
 
 function int(value: unknown, min: number, max: number) {
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? value : null;
@@ -23,18 +24,21 @@ export async function POST(request: Request) {
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (event_id) DO NOTHING RETURNING id`,
     [user.id, eventId, nickname, species, level, slot, pid, time.toISOString()],
   );
-  let realtime = "duplicate";
+  // La muerte se avisa en todos los lockes en curso del jugador.
+  let realtime = rows.length === 0 ? "duplicate" : "sin locke en curso";
   if (rows.length > 0) {
-    realtime = await publish("death", {
-      id: rows[0].id, player: user.nick, nickname, species, level, slot, diedAt: time.toISOString(),
-    });
+    const death = { id: rows[0].id, player: user.nick, nickname, species, level, slot, diedAt: time.toISOString() };
+    const lockes = await activeLockeIds(user.id);
+    const results = await Promise.all(lockes.map((id) => publish(lockeChannel(id), "death", death)));
+    if (results.length > 0) realtime = results.every((r) => r === "ok") ? "ok" : results.join("; ");
   }
   return json({ ok: true, duplicate: rows.length === 0, realtime });
 }
 
+// Todas las muertes: solo para el panel de administración.
 export async function GET(request: Request) {
   const user = await currentUser(request);
-  if (!user) return fail("Sin sesión.", 401);
+  if (!user?.isAdmin) return fail("Solo el administrador.", 403);
   const deaths = await sql(
     `SELECT d.id, u.nick AS player, d.nickname, d.species, d.level, d.slot, d.died_at AS "diedAt"
      FROM deaths d JOIN users u ON u.id = d.user_id ORDER BY d.id DESC LIMIT 50`,
