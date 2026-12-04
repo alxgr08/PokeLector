@@ -48,7 +48,7 @@ function LockePage({ id, me }: { id: number; me: Me }) {
         <div className="row"><h1>{locke.name}</h1><LockeStatus locke={locke} /></div>
         <p className="muted">
           Creado por {locke.owner}.{" "}
-          {open ? "Mientras esté abierto, los jugadores pueden entrar y salir." : `En curso desde ${new Date(locke.startedAt!).toLocaleString("es")}.`}
+          {open ? "Todavía no ha empezado: las muertes cuentan desde que el creador lo inicie." : `En curso desde ${new Date(locke.startedAt!).toLocaleString("es")}.`}
         </p>
       </section>
 
@@ -62,12 +62,12 @@ function LockePage({ id, me }: { id: number; me: Me }) {
               <div><b>{m.nick}</b>{m.nick === locke.owner && <span className="pill">creador</span>}<small className="muted">{m.romName ? `ROM: ${m.romName}` : "Sin ROM todavía"}</small></div>
               <span className="actions">
                 {!open && <span className="muted">{m.deaths} muertes</span>}
-                {open && owner && m.nick !== locke.owner && <button className="link" onClick={() => act("kick", { userId: m.id })}>Quitar</button>}
+                {owner && m.nick !== locke.owner && <button className="link" onClick={() => act("kick", { userId: m.id }, `¿Quitar a ${m.nick} del Nuzlocke?`)}>Quitar</button>}
               </span>
             </li>
           ))}
         </ul>
-        {open && role === "member" && <button className="link" onClick={() => act("leave", {}, "¿Salir de este Nuzlocke?")}>Salir del Nuzlocke</button>}
+        {role === "member" && <button className="link" onClick={() => act("leave", {}, "¿Salir de este Nuzlocke?")}>Salir del Nuzlocke</button>}
         {role === "visitor" && (detail.myRequest === "request"
           ? <button className="link" onClick={() => act("decline")}>Solicitud enviada · cancelar</button>
           : detail.myRequest === "invite"
@@ -75,7 +75,22 @@ function LockePage({ id, me }: { id: number; me: Me }) {
             : <button className="primary small" onClick={() => act("request")}>Pedir unirme</button>)}
       </section>
 
-      {open && owner && (
+      {owner && (
+        <section className="card">
+          <h2>Editar Nuzlocke</h2>
+          <form className="inline" action={(form) => act("edit", { name: form.get("name"), maxPlayers: Number(form.get("max")) })}>
+            <label>Nombre<input name="name" required minLength={3} maxLength={40} defaultValue={locke.name} /></label>
+            <label>Jugadores
+              <select name="max" defaultValue={locke.maxPlayers}>
+                {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <button className="primary">Guardar</button>
+          </form>
+        </section>
+      )}
+
+      {owner && (
         <section className="card">
           <h2>Invitar y solicitudes</h2>
           <form className="inline" action={(form) => act("invite", { nick: form.get("nick") })}>
@@ -96,10 +111,10 @@ function LockePage({ id, me }: { id: number; me: Me }) {
             </ul>
           )}
           <div className="danger-zone">
-            <button className="primary" onClick={() => act("close", {}, "Al cerrar el Nuzlocke empieza la partida: ya nadie podrá entrar ni salir. ¿Cerrar?")}>
-              Cerrar Nuzlocke y empezar
-            </button>
-            <button className="danger" onClick={() => act("delete", {}, "¿Borrar este Nuzlocke?")}>Borrar Nuzlocke</button>
+            {open ? <button className="primary" onClick={() => act("close", {}, "¿Empezar el Nuzlocke? Desde ahora se cuentan las muertes de todos.")}>
+              Empezar Nuzlocke
+            </button> : <span />}
+            <button className="danger" onClick={() => act("delete", {}, "¿Borrar este Nuzlocke? Se pierden sus equipos y el historial de muertes compartido.")}>Borrar Nuzlocke</button>
           </div>
         </section>
       )}

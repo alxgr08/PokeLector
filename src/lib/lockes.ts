@@ -56,6 +56,12 @@ export async function createLocke(userId: number, name: unknown, max: unknown): 
   const title = typeof name === "string" ? name.trim() : "";
   if (title.length < 3 || title.length > 40) return "El nombre del Nuzlocke debe tener de 3 a 40 caracteres.";
   if (typeof max !== "number" || !Number.isInteger(max) || max < 1 || max > 4) return "Un Nuzlocke admite de 1 a 4 jugadores.";
+  // Un doble clic no crea dos Nuzlockes iguales.
+  const [recent] = await sql<{ id: number }>(
+    "SELECT id FROM lockes WHERE owner_id = $1 AND name = $2 AND created_at > now() - interval '1 minute' LIMIT 1",
+    [userId, title],
+  );
+  if (recent) return { id: recent.id };
   const [locke] = await sql<{ id: number }>("INSERT INTO lockes (name, owner_id, max_players) VALUES ($1, $2, $3) RETURNING id", [title, userId, max]);
   await sql("INSERT INTO locke_members (locke_id, user_id) VALUES ($1, $2)", [locke.id, userId]);
   return { id: locke.id };
@@ -68,12 +74,12 @@ export async function deviceLocke(lockeId: unknown, userId: number) {
   return locke && (await isMember(locke.id, userId)) ? locke : null;
 }
 
-// Añade al jugador solo si el locke sigue abierto y tiene sitio. Devuelve false si no pudo entrar.
+// Añade al jugador solo si el Nuzlocke tiene sitio. Devuelve false si no pudo entrar.
 export async function addMember(lockeId: number, userId: number): Promise<boolean> {
   const rows = await sql(
     `INSERT INTO locke_members (locke_id, user_id)
      SELECT $1, $2 WHERE EXISTS (
-       SELECT 1 FROM lockes l WHERE l.id = $1 AND l.status = 'open'
+       SELECT 1 FROM lockes l WHERE l.id = $1
        AND (SELECT count(*) FROM locke_members m WHERE m.locke_id = $1) < l.max_players)
      ON CONFLICT DO NOTHING RETURNING user_id`,
     [lockeId, userId],

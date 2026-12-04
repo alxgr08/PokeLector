@@ -15,7 +15,6 @@ export async function GET(request: Request, ctx: RouteContext<"/api/lockes/[id]"
   if (!locke) return fail("Ese Nuzlocke no existe.", 404);
   const member = await isMember(locke.id, user.id);
   const owner = locke.owner_id === user.id;
-  if (!member && locke.status !== "open") return fail("Este Nuzlocke ya está cerrado.", 403);
   const members = await sql(
     `SELECT u.id, u.nick, m.joined_at AS "joinedAt",
        m.rom_name AS "romName",
@@ -36,11 +35,20 @@ function int(value: unknown) {
 
 async function act(user: User, locke: LockeRow, body: Record<string, unknown>): Promise<string | null> {
   const owner = locke.owner_id === user.id;
-  const open = locke.status === "open";
   const member = await isMember(locke.id, user.id);
   const target = int(body.userId);
-  if (!open && body.action !== "noop") return "El Nuzlocke está cerrado: ya no se puede entrar ni salir.";
+  // El creador administra su Nuzlocke en cualquier momento, también después de empezar.
   switch (body.action) {
+    case "edit": {
+      if (!owner) return "Solo el creador puede editar el Nuzlocke.";
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      const max = int(body.maxPlayers);
+      if (name.length < 3 || name.length > 40) return "El nombre del Nuzlocke debe tener de 3 a 40 caracteres.";
+      if (!max || max < 1 || max > 4) return "Un Nuzlocke admite de 1 a 4 jugadores.";
+      if (max < locke.members) return `Ya hay ${locke.members} jugadores: quita a alguno antes de bajar el máximo.`;
+      await sql("UPDATE lockes SET name = $2, max_players = $3 WHERE id = $1", [locke.id, name, max]);
+      return null;
+    }
     case "request": {
       if (member) return "Ya eres miembro.";
       if (locke.members >= locke.max_players) return "El Nuzlocke está lleno.";
@@ -89,7 +97,7 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
     }
     case "delete": {
       if (!owner) return "Solo el creador puede borrar el Nuzlocke.";
-      await sql("DELETE FROM lockes WHERE id = $1 AND status = 'open'", [locke.id]);
+      await sql("DELETE FROM lockes WHERE id = $1", [locke.id]);
       return null;
     }
     default:

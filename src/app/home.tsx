@@ -23,6 +23,7 @@ function Profile({ me }: { me: Me }) {
   const router = useRouter();
   const [lists, setLists] = useState<Lists | null>(null);
   const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
   const load = useCallback(() => api<Lists>("/api/lockes").then(setLists).catch((e: Error) => setError(e.message)), []);
   useEffect(() => { firstLoad<Lists>("/api/lockes").then(setLists).catch((e: Error) => setError(e.message)); }, []);
 
@@ -33,6 +34,8 @@ function Profile({ me }: { me: Me }) {
   }
 
   async function create(form: FormData) {
+    if (creating) return;
+    setCreating(true);
     setError("");
     try {
       const { id } = await api<{ id: number }>("/api/lockes", {
@@ -42,6 +45,7 @@ function Profile({ me }: { me: Me }) {
       router.push(`/locke/${id}`);
     } catch (e) {
       setError((e as Error).message);
+      setCreating(false);
     }
   }
 
@@ -103,7 +107,7 @@ function Profile({ me }: { me: Me }) {
               {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
-          <button className="primary">Crear</button>
+          <button className="primary" disabled={creating}>{creating ? "Creando…" : "Crear"}</button>
         </form>
       </section>
 
