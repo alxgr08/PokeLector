@@ -47,14 +47,14 @@ function Profile({ me }: { me: Me }) {
   return (
     <>
       <section className="hero">
-        <h1>Bienvenido a Cuadraloque, <span className="accent">{me.user.nick}</span></h1>
+        <h1>Bienvenido, <span className="accent">{me.user.nick}</span></h1>
         <div className="stats">
           <div className="stat"><b>{me.deaths}</b><span>muertes registradas</span></div>
           <div className={`stat ${me.device.linked ? "ok" : "warn"}`}>
             <b>{me.device.linked ? "Vinculado" : "Sin vincular"}</b>
             <span>{me.device.linked ? `PokeLector · ${ago(me.device.lastSeen)}` : "Entra en PokeLector con esta cuenta"}</span>
           </div>
-          <div className="stat"><b>{lists?.mine.length ?? "…"}</b><span>lockes</span></div>
+          <div className="stat"><b>{lists?.mine.length ?? "…"}</b><span>Nuzlockes</span></div>
         </div>
       </section>
 
@@ -78,9 +78,9 @@ function Profile({ me }: { me: Me }) {
       )}
 
       <section className="card">
-        <h2>Mis lockes</h2>
+        <h2>Mis Nuzlockes</h2>
         {!lists ? <p className="muted">Cargando…</p> : lists.mine.length === 0 ? (
-          <p className="muted">Todavía no perteneces a ningún locke. Crea uno o pide unirte a uno abierto.</p>
+          <p className="muted">Todavía no perteneces a ningún Nuzlocke. Crea uno o pide unirte a uno abierto.</p>
         ) : (
           <ul className="lockes">
             {lists.mine.map((l) => (
@@ -94,7 +94,7 @@ function Profile({ me }: { me: Me }) {
       </section>
 
       <section className="card">
-        <h2>Crear un locke</h2>
+        <h2>Crear un Nuzlocke</h2>
         <form action={create} className="inline">
           <label>Nombre<input name="name" required minLength={3} maxLength={40} placeholder="Nuzlocke del sábado" /></label>
           <label>Jugadores
@@ -108,7 +108,7 @@ function Profile({ me }: { me: Me }) {
 
       {lists && lists.open.length > 0 && (
         <section className="card">
-          <h2>Lockes abiertos</h2>
+          <h2>Nuzlockes abiertos</h2>
           <ul className="lockes">
             {lists.open.map((l) => (
               <li key={l.id}>

@@ -1,4 +1,4 @@
-# Cuadraloque
+# Creador de Nuzlocke Pokémon
 
 Web de muertes en tiempo real para PokeLector. Next.js en Vercel + Neon Postgres + Ably (opcional). No necesita Render.
 

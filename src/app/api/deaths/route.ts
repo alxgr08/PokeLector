@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     [user.id, eventId, nickname, species, speciesName, level, slot, pid, time.toISOString()],
   );
   // La muerte se avisa en todos los lockes en curso del jugador.
-  let realtime = rows.length === 0 ? "duplicate" : "sin locke en curso";
+  let realtime = rows.length === 0 ? "duplicate" : "sin Nuzlocke en curso";
   if (rows.length > 0) {
     const death = { id: rows[0].id, player: user.nick, nickname, species, speciesName, level, slot, diedAt: time.toISOString() };
     const lockes = await activeLockeIds(user.id);

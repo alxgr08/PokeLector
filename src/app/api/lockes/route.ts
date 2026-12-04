@@ -19,8 +19,8 @@ export async function POST(request: Request) {
   const body = await readBody(request);
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   const max = body?.maxPlayers;
-  if (name.length < 3 || name.length > 40) return fail("El nombre del locke debe tener de 3 a 40 caracteres.");
-  if (typeof max !== "number" || !Number.isInteger(max) || max < 1 || max > 4) return fail("Un locke admite de 1 a 4 jugadores.");
+  if (name.length < 3 || name.length > 40) return fail("El nombre del Nuzlocke debe tener de 3 a 40 caracteres.");
+  if (typeof max !== "number" || !Number.isInteger(max) || max < 1 || max > 4) return fail("Un Nuzlocke admite de 1 a 4 jugadores.");
   const [locke] = await sql<{ id: number }>(
     "INSERT INTO lockes (name, owner_id, max_players) VALUES ($1, $2, $3) RETURNING id",
     [name, user.id, max],

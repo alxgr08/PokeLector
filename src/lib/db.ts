@@ -32,6 +32,17 @@ const SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS deaths_recent ON deaths (id DESC)`,
   `ALTER TABLE deaths ADD COLUMN IF NOT EXISTS species_name TEXT`,
+  `CREATE TABLE IF NOT EXISTS teams (
+    user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    save_name TEXT,
+    saved_at TIMESTAMPTZ,
+    uploaded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    format TEXT,
+    legal BOOLEAN NOT NULL DEFAULT FALSE,
+    showdown TEXT,
+    issues JSONB NOT NULL DEFAULT '[]',
+    party JSONB NOT NULL DEFAULT '[]'
+  )`,
   `CREATE TABLE IF NOT EXISTS lockes (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,

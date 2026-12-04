@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   const user = await currentUser(request);
   if (!user) return fail("Sin sesión.", 401);
   const locke = await getLocke(Number(new URL(request.url).searchParams.get("locke")));
-  if (!locke || locke.status !== "closed" || !(await isMember(locke.id, user.id))) return fail("No eres miembro de este locke.", 403);
+  if (!locke || locke.status !== "closed" || !(await isMember(locke.id, user.id))) return fail("No eres miembro de este Nuzlocke.", 403);
   try {
     const channel = lockeChannel(locke.id);
     const token = await subscribeToken(`web-${user.id}`, channel);

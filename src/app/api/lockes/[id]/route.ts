@@ -12,10 +12,10 @@ async function load(request: Request, ctx: RouteContext<"/api/lockes/[id]">) {
 export async function GET(request: Request, ctx: RouteContext<"/api/lockes/[id]">) {
   const { user, locke } = await load(request, ctx);
   if (!user) return fail("Sin sesión.", 401);
-  if (!locke) return fail("Ese locke no existe.", 404);
+  if (!locke) return fail("Ese Nuzlocke no existe.", 404);
   const member = await isMember(locke.id, user.id);
   const owner = locke.owner_id === user.id;
-  if (!member && locke.status !== "open") return fail("Este locke ya está cerrado.", 403);
+  if (!member && locke.status !== "open") return fail("Este Nuzlocke ya está cerrado.", 403);
   const members = await sql(
     `SELECT u.id, u.nick, m.joined_at AS "joinedAt",
        (SELECT count(*)::int FROM deaths d WHERE d.user_id = u.id AND $2::timestamptz IS NOT NULL AND d.received_at >= $2) AS deaths
@@ -38,11 +38,11 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
   const open = locke.status === "open";
   const member = await isMember(locke.id, user.id);
   const target = int(body.userId);
-  if (!open && body.action !== "noop") return "El locke está cerrado: ya no se puede entrar ni salir.";
+  if (!open && body.action !== "noop") return "El Nuzlocke está cerrado: ya no se puede entrar ni salir.";
   switch (body.action) {
     case "request": {
       if (member) return "Ya eres miembro.";
-      if (locke.members >= locke.max_players) return "El locke está lleno.";
+      if (locke.members >= locke.max_players) return "El Nuzlocke está lleno.";
       await sql(`INSERT INTO locke_requests (locke_id, user_id, kind) VALUES ($1, $2, 'request') ON CONFLICT DO NOTHING`, [locke.id, user.id]);
       return null;
     }
@@ -51,9 +51,9 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       if (typeof body.nick !== "string") return "Escribe un nick.";
       const [invitee] = await sql<{ id: number }>("SELECT id FROM users WHERE nick_key = $1", [body.nick.trim().toLowerCase()]);
       if (!invitee) return "No existe ningún jugador con ese nick.";
-      if (await isMember(locke.id, invitee.id)) return "Ese jugador ya está en el locke.";
+      if (await isMember(locke.id, invitee.id)) return "Ese jugador ya está en el Nuzlocke.";
       const [existing] = await sql<{ kind: string }>("SELECT kind FROM locke_requests WHERE locke_id = $1 AND user_id = $2", [locke.id, invitee.id]);
-      if (existing?.kind === "request") return (await addMember(locke.id, invitee.id)) ? null : "El locke está lleno.";
+      if (existing?.kind === "request") return (await addMember(locke.id, invitee.id)) ? null : "El Nuzlocke está lleno.";
       await sql(`INSERT INTO locke_requests (locke_id, user_id, kind) VALUES ($1, $2, 'invite') ON CONFLICT DO NOTHING`, [locke.id, invitee.id]);
       return null;
     }
@@ -63,7 +63,7 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       const kind = who === user.id ? "invite" : "request";
       const [row] = await sql("SELECT 1 FROM locke_requests WHERE locke_id = $1 AND user_id = $2 AND kind = $3", [locke.id, who, kind]);
       if (!row) return "No hay ninguna solicitud pendiente.";
-      return (await addMember(locke.id, who)) ? null : "El locke está lleno.";
+      return (await addMember(locke.id, who)) ? null : "El Nuzlocke está lleno.";
     }
     case "decline": {
       const who = owner && target ? target : user.id;
@@ -71,7 +71,7 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       return null;
     }
     case "leave": {
-      if (owner) return "El creador no puede salir: borra el locke si ya no lo quieres.";
+      if (owner) return "El creador no puede salir: borra el Nuzlocke si ya no lo quieres.";
       await sql("DELETE FROM locke_members WHERE locke_id = $1 AND user_id = $2", [locke.id, user.id]);
       return null;
     }
@@ -81,7 +81,7 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       return null;
     }
     case "close": {
-      if (!owner) return "Solo el creador puede cerrar el locke.";
+      if (!owner) return "Solo el creador puede cerrar el Nuzlocke.";
       const [busy] = await sql<{ nick: string }>(
         `SELECT u.nick FROM locke_members m JOIN users u ON u.id = m.user_id
          WHERE m.locke_id = $1 AND EXISTS (
@@ -95,7 +95,7 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       return null;
     }
     case "delete": {
-      if (!owner) return "Solo el creador puede borrar el locke.";
+      if (!owner) return "Solo el creador puede borrar el Nuzlocke.";
       await sql("DELETE FROM lockes WHERE id = $1 AND status = 'open'", [locke.id]);
       return null;
     }
@@ -107,7 +107,7 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
 export async function POST(request: Request, ctx: RouteContext<"/api/lockes/[id]">) {
   const { user, locke } = await load(request, ctx);
   if (!user) return fail("Sin sesión.", 401);
-  if (!locke) return fail("Ese locke no existe.", 404);
+  if (!locke) return fail("Ese Nuzlocke no existe.", 404);
   const problem = await act(user, locke, (await readBody(request)) ?? {});
   return problem ? fail(problem) : json({ ok: true });
 }

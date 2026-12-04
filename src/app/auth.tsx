@@ -22,7 +22,7 @@ export default function Auth({ onDone }: { onDone: () => void }) {
 
   return (
     <section className="card auth">
-      <h1>Bienvenido a Cuadraloque</h1>
+      <h1>Bienvenido a Creador de Nuzlocke Pokémon</h1>
       <p className="muted">Entra con tu nick o crea uno nuevo. Es la misma cuenta que usas en PokeLector.</p>
       <div className="tabs">
         <button className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Entrar</button>

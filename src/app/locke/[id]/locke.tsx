@@ -43,7 +43,7 @@ function LockePage({ id, me }: { id: number; me: Me }) {
   return (
     <>
       <section className="hero">
-        <p className="muted"><Link href="/">← Mis lockes</Link></p>
+        <p className="muted"><Link href="/">← Mis Nuzlockes</Link></p>
         <div className="row"><h1>{locke.name}</h1><LockeStatus locke={locke} /></div>
         <p className="muted">
           Creado por {locke.owner}.{" "}
@@ -66,7 +66,7 @@ function LockePage({ id, me }: { id: number; me: Me }) {
             </li>
           ))}
         </ul>
-        {open && role === "member" && <button className="link" onClick={() => act("leave", {}, "¿Salir de este locke?")}>Salir del locke</button>}
+        {open && role === "member" && <button className="link" onClick={() => act("leave", {}, "¿Salir de este Nuzlocke?")}>Salir del Nuzlocke</button>}
         {role === "visitor" && (detail.myRequest === "request"
           ? <button className="link" onClick={() => act("decline")}>Solicitud enviada · cancelar</button>
           : detail.myRequest === "invite"
@@ -95,10 +95,10 @@ function LockePage({ id, me }: { id: number; me: Me }) {
             </ul>
           )}
           <div className="danger-zone">
-            <button className="primary" onClick={() => act("close", {}, "Al cerrar el locke empieza la partida: ya nadie podrá entrar ni salir. ¿Cerrar?")}>
-              Cerrar locke y empezar
+            <button className="primary" onClick={() => act("close", {}, "Al cerrar el Nuzlocke empieza la partida: ya nadie podrá entrar ni salir. ¿Cerrar?")}>
+              Cerrar Nuzlocke y empezar
             </button>
-            <button className="danger" onClick={() => act("delete", {}, "¿Borrar este locke?")}>Borrar locke</button>
+            <button className="danger" onClick={() => act("delete", {}, "¿Borrar este Nuzlocke?")}>Borrar Nuzlocke</button>
           </div>
         </section>
       )}
@@ -167,7 +167,7 @@ function Feed({ lockeId, me, onDeath }: { lockeId: number; me: Me; onDeath: () =
   return (
     <section className="card">
       <div className="row">
-        <h2>Muertes del locke</h2>
+        <h2>Muertes del Nuzlocke</h2>
         <span>
           {mode !== "live" && <button className="link" onClick={load}>Actualizar</button>}
           <span className={`pill ${pill[0]}`}>{pill[1]}</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, ago, monName, type Death } from "../api";
@@ -31,7 +32,7 @@ export default function Admin() {
 
   return (
     <main className="shell">
-      <header className="top"><Link className="brand" href="/">Cuadraloque</Link><span className="muted">Administración</span></header>
+      <header className="top"><Link className="brand" href="/"><Image src="/emblema.png" alt="" width={28} height={28} unoptimized />Creador de Nuzlocke Pokémon</Link><span className="muted">Administración</span></header>
       {error && <p className="error">{error}</p>}
       {players && (
         <section className="card">

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, type Me } from "./api";
@@ -14,10 +15,11 @@ export default function Shell({ children }: { children: (me: Me, reload: () => v
   return (
     <main className="shell">
       <header className="top">
-        <Link className="brand" href="/">Cuadraloque</Link>
+        <Link className="brand" href="/"><Image src="/emblema.png" alt="" width={28} height={28} unoptimized />Creador de Nuzlocke Pokémon</Link>
         {me && (
           <nav>
             <span className="muted">{me.user.nick}</span>
+            <Link href="/exportar">Exportar equipo</Link>
             {me.user.isAdmin && <Link href="/admin">Administración</Link>}
             <button className="link" onClick={() => api("/api/auth/logout", { method: "POST" }).then(() => setMe(null))}>Salir</button>
           </nav>
