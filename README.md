@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Cuadraloque
 
-## Getting Started
+Web de muertes en tiempo real para PokeLector. Next.js en Vercel + Neon Postgres + Ably (opcional). No necesita Render.
 
-First, run the development server:
+## Arquitectura
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **PokeLector (Windows)** detecta la muerte, la guarda en una cola local y la envía con `POST /api/deaths`
+  usando el token que obtiene al vincular la cuenta (`POST /api/device/link`). Cada muerte lleva un `eventId`,
+  así que los reintentos no la duplican.
+- **Vercel** sirve la web y la API (funciones serverless).
+- **Neon** guarda usuarios, programas vinculados y muertes.
+- La web **no consulta sola**: carga los datos al abrirla. Cuando llega una muerte, el servidor la publica en
+  Ably y el navegador la recibe al instante por SSE, sin tocar Vercel ni la base de datos. Con la web cerrada
+  o sin muertes, no se gasta nada.
+- Sin `ABLY_API_KEY`, la web se actualiza al abrirla, al volver a la pestaña o con el botón **Actualizar**.
+
+## Local
+
+```powershell
+npm install
+$env:ADMIN_NICK="ALX"; npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sin `DATABASE_URL` usa una base PGlite en `.data/`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Despliegue en Vercel
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Sube esta carpeta a un repositorio de GitHub e impórtalo en Vercel.
+2. En el proyecto: **Storage → Create Database → Neon**. Rellena `DATABASE_URL`.
+3. En **Settings → Environment Variables** añade `SESSION_SECRET` (aleatoria) y `ADMIN_NICK`.
+   Para avisos al instante, crea una app gratis en ably.com y añade su clave como `ABLY_API_KEY`
+   (API Keys → la clave con permisos *publish* y *subscribe*).
+4. Despliega y registra primero el nick de administrador.
+5. En PokeLector: **Monitor de muertes → Cuenta web**, con la dirección de la web, el nick y la contraseña.
