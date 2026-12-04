@@ -28,7 +28,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/lockes/[id]"
     ? await sql(`SELECT u.id, u.nick, r.kind FROM locke_requests r JOIN users u ON u.id = r.user_id WHERE r.locke_id = $1 ORDER BY r.created_at`, [locke.id])
     : [];
   const [mine] = await sql<{ kind: string }>("SELECT kind FROM locke_requests WHERE locke_id = $1 AND user_id = $2", [locke.id, user.id]);
-  return json({ locke: summary(locke), members, pending, role: owner ? "owner" : member ? "member" : "visitor", myRequest: mine?.kind ?? null });
+  return json({ locke: summary(locke), members, pending, role: owner ? "owner" : member ? "member" : "visitor", myRequest: mine?.kind ?? null, canDelete: owner || user.isAdmin });
 }
 
 function int(value: unknown) {
@@ -118,7 +118,8 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       return null;
     }
     case "delete": {
-      if (!owner) return "Solo el creador puede borrar el Nuzlocke.";
+      // El administrador también puede borrarlo, por ejemplo uno abandonado.
+      if (!owner && !user.isAdmin) return "Solo el creador puede borrar el Nuzlocke.";
       await sql("DELETE FROM lockes WHERE id = $1", [locke.id]);
       return null;
     }

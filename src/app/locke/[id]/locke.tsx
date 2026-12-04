@@ -11,9 +11,9 @@ import Shell from "../../shell";
 import { Forum, type LockeEvent, type Member } from "./forum";
 import { Gyms, Ranking, Tournaments, type Standings } from "./league";
 import { Players } from "./players";
-import { Settings } from "./settings";
+import { DELETE_TEXT, Settings } from "./settings";
 
-type Detail = { locke: Locke; members: Member[]; pending: { id: number; nick: string; kind: "invite" | "request" }[]; role: "owner" | "member" | "visitor"; myRequest: string | null };
+type Detail = { locke: Locke; members: Member[]; pending: { id: number; nick: string; kind: "invite" | "request" }[]; role: "owner" | "member" | "visitor"; myRequest: string | null; canDelete: boolean };
 type Events = { events: LockeEvent[]; total: number; max: number };
 
 const TABS = [
@@ -78,6 +78,7 @@ function LockePage({ id }: { id: number; me: Me }) {
               : detail.myRequest === "invite"
                 ? <button className="primary small" onClick={() => act("accept")}>Aceptar invitación</button>
                 : <button className="primary small" onClick={() => act("request")}>Pedir unirme</button>}
+            {detail.canDelete && <button className="danger" onClick={() => act("delete", {}, DELETE_TEXT)}>Borrar Nuzlocke</button>}
           </div>
         </section>
       ) : <MemberArea detail={detail} act={act} reload={load} />}
@@ -151,7 +152,7 @@ function MemberArea({ detail, act, reload }: { detail: Detail; act: (a: string, 
       {tab === "gimnasios" && <Gyms data={standings} owner={owner} act={settingsAct} />}
       {tab === "torneos" && <Tournaments data={standings} owner={owner} act={settingsAct} />}
       {tab === "configuracion" && (
-        <Settings locke={locke} members={members} pending={pending} owner={owner} total={events?.total ?? 0} maxEvents={events?.max ?? 5000} act={settingsAct} />
+        <Settings locke={locke} members={members} pending={pending} owner={owner} canDelete={detail.canDelete} total={events?.total ?? 0} maxEvents={events?.max ?? 5000} act={settingsAct} />
       )}
     </>
   );

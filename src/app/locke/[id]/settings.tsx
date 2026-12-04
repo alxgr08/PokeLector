@@ -5,6 +5,8 @@ import { api, type Locke } from "../../api";
 import { TrainerCard } from "../../character";
 import { eventText, type LockeEvent, type Member } from "./forum";
 
+export const DELETE_TEXT = "¿Borrar este Nuzlocke? Se pierden sus equipos, el foro, la clasificación y el historial de muertes. No se puede deshacer.";
+
 type Pending = { id: number; nick: string; kind: "invite" | "request" };
 type Act = (action: string, extra?: Record<string, unknown>, confirmText?: string) => Promise<void>;
 
@@ -22,8 +24,8 @@ async function exportHistory(locke: Locke): Promise<boolean> {
   return true;
 }
 
-export function Settings({ locke, members, pending, owner, total, act, maxEvents }: {
-  locke: Locke; members: Member[]; pending: Pending[]; owner: boolean; total: number; act: Act; maxEvents: number;
+export function Settings({ locke, members, pending, owner, canDelete, total, act, maxEvents }: {
+  locke: Locke; members: Member[]; pending: Pending[]; owner: boolean; canDelete: boolean; total: number; act: Act; maxEvents: number;
 }) {
   const open = locke.status === "open";
   const [busy, setBusy] = useState(false);
@@ -130,12 +132,12 @@ export function Settings({ locke, members, pending, owner, total, act, maxEvents
         </div>
       </section>
 
-      {owner && (
+      {canDelete && (
         <section className="card">
-          <h2>Zona del creador</h2>
+          <h2>{owner ? "Zona del creador" : "Administración"}</h2>
           <div className="danger-zone">
-            {open ? <button className="primary" onClick={() => act("close", {}, `¿Empezar el Nuzlocke? Se sortean los puestos J1–J4 al azar, cada jugador empieza con ${locke.lives} vidas (modo ${locke.mode}) y desde ahora cuentan muertes y medallas. Vidas y modo ya no se podrán cambiar.`)}>Empezar Nuzlocke</button> : <span />}
-            <button className="danger" onClick={() => act("delete", {}, "¿Borrar este Nuzlocke? Se pierden sus equipos, el foro y el historial de muertes.")}>Borrar Nuzlocke</button>
+            {owner && open ? <button className="primary" onClick={() => act("close", {}, `¿Empezar el Nuzlocke? Se sortean los puestos J1–J4 al azar, cada jugador empieza con ${locke.lives} vidas (modo ${locke.mode}) y desde ahora cuentan muertes y medallas. Vidas y modo ya no se podrán cambiar.`)}>Empezar Nuzlocke</button> : <span />}
+            <button className="danger" onClick={() => act("delete", {}, DELETE_TEXT)}>Borrar Nuzlocke</button>
           </div>
         </section>
       )}
