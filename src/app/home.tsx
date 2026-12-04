@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ago, api, type Locke, type Me } from "./api";
+import { ago, api, firstLoad, prefetch, type Locke, type Me } from "./api";
 import Shell from "./shell";
 
 type Lists = { mine: Locke[]; invitations: Locke[]; open: (Locke & { requested: boolean })[] };
 
 export default function Home() {
+  useEffect(() => prefetch("/api/lockes"), []);
   return <Shell>{(me) => <Profile me={me} />}</Shell>;
 }
 
@@ -23,7 +24,7 @@ function Profile({ me }: { me: Me }) {
   const [lists, setLists] = useState<Lists | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(() => api<Lists>("/api/lockes").then(setLists).catch((e: Error) => setError(e.message)), []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { firstLoad<Lists>("/api/lockes").then(setLists).catch((e: Error) => setError(e.message)); }, []);
 
   async function act(id: number, action: string) {
     setError("");

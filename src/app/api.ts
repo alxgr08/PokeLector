@@ -44,3 +44,14 @@ export function currentParty(t: Team): Mon[] {
   const live = t.live && t.liveAt && (!t.uploadedAt || t.liveAt >= t.uploadedAt) ? t.live : null;
   return live ?? t.party ?? [];
 }
+
+// Petición adelantada: se lanza a la vez que la de sesión para no encadenar dos viajes al servidor.
+const early = new Map<string, Promise<unknown>>();
+export function prefetch(path: string) {
+  if (!early.has(path)) early.set(path, api(path).catch(() => null));
+}
+export function firstLoad<T>(path: string): Promise<T> {
+  const ready = early.get(path) as Promise<T | null> | undefined;
+  early.delete(path);
+  return ready ? ready.then((value) => value ?? api<T>(path)) : api<T>(path);
+}
