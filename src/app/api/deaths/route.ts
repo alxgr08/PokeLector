@@ -23,12 +23,13 @@ export async function POST(request: Request) {
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (event_id) DO NOTHING RETURNING id`,
     [user.id, eventId, nickname, species, level, slot, pid, time.toISOString()],
   );
+  let realtime = "duplicate";
   if (rows.length > 0) {
-    await publish("death", eventId, {
+    realtime = await publish("death", {
       id: rows[0].id, player: user.nick, nickname, species, level, slot, diedAt: time.toISOString(),
     });
   }
-  return json({ ok: true, duplicate: rows.length === 0 });
+  return json({ ok: true, duplicate: rows.length === 0, realtime });
 }
 
 export async function GET(request: Request) {

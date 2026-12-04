@@ -14,18 +14,23 @@ function auth(apiKey: string) {
   return "Basic " + Buffer.from(apiKey).toString("base64");
 }
 
-export async function publish(name: string, id: string, data: unknown): Promise<void> {
+// Devuelve "ok", "off" (sin clave) o el error de Ably, para poder diagnosticarlo desde fuera.
+export async function publish(name: string, data: unknown): Promise<string> {
   const apiKey = key();
-  if (!apiKey) return;
+  if (!apiKey) return "off";
   try {
     const response = await fetch(`${HOST}/channels/${CHANNEL}/messages`, {
       method: "POST",
       headers: { Authorization: auth(apiKey), "Content-Type": "application/json" },
-      body: JSON.stringify({ id, name, data: JSON.stringify(data), encoding: "json" }),
+      body: JSON.stringify({ name, clientId: "cuadraloque", data: JSON.stringify(data), encoding: "json" }),
     });
-    if (!response.ok) console.error("Ably publish", response.status, await response.text());
+    if (response.ok) return "ok";
+    const detail = (await response.text()).slice(0, 200);
+    console.error("Ably publish", response.status, detail);
+    return `error ${response.status}: ${detail}`;
   } catch (error) {
     console.error("Ably publish", error);
+    return "error: " + (error as Error).message;
   }
 }
 
