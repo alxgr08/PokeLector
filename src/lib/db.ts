@@ -35,8 +35,13 @@ const SCHEMA = [
 
 const cache = globalThis as unknown as { cuadraloqueDb?: Promise<Query> | null };
 
+// La integración de Neon en Vercel puede usar cualquiera de estos nombres.
+export function databaseUrl() {
+  return process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL_UNPOOLED || process.env.POSTGRES_PRISMA_URL || "";
+}
+
 async function connect(): Promise<Query> {
-  const url = process.env.DATABASE_URL;
+  const url = databaseUrl();
   let query: Query;
   if (url) {
     const { neon } = await import("@neondatabase/serverless");
