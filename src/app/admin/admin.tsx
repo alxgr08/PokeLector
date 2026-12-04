@@ -17,6 +17,12 @@ export default function Admin() {
       .catch((e: Error) => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
 
+  async function removePlayer(player: Player) {
+    if (!confirm(`¿Borrar a ${player.nick} y todas sus muertes?`)) return;
+    await api(`/api/admin/users/${player.id}`, { method: "DELETE" }).catch((e) => setError(e.message));
+    load();
+  }
+
   async function remove(id: number) {
     if (!confirm("¿Borrar esta muerte?")) return;
     await api(`/api/admin/deaths/${id}`, { method: "DELETE" }).catch((e) => setError(e.message));
@@ -31,7 +37,7 @@ export default function Admin() {
         <section className="card">
           <h2>Jugadores</h2>
           <table>
-            <thead><tr><th>Nick</th><th>Muertes</th><th>PokeLector</th><th>Alta</th></tr></thead>
+            <thead><tr><th>Nick</th><th>Muertes</th><th>PokeLector</th><th>Alta</th><th></th></tr></thead>
             <tbody>
               {players.map((p) => (
                 <tr key={p.id}>
@@ -39,6 +45,7 @@ export default function Admin() {
                   <td>{p.deaths}</td>
                   <td>{p.lastSeen ? ago(p.lastSeen) : "sin vincular"}</td>
                   <td>{new Date(p.createdAt).toLocaleDateString("es")}</td>
+                  <td>{!p.isAdmin && <button className="danger" onClick={() => removePlayer(p)}>Borrar</button>}</td>
                 </tr>
               ))}
             </tbody>
