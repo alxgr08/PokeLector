@@ -39,6 +39,18 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
     load();
   }
 
+  async function resetDeaths() {
+    if (!confirm("¿Borrar tus muertes registradas? Las de un Nuzlocke ya empezado se conservan.")) return;
+    setError("");
+    try {
+      const { removed } = await api<{ removed: number }>("/api/me", { method: "DELETE" });
+      if (removed === 0) setError("Todas tus muertes pertenecen a un Nuzlocke en curso: esas no se borran.");
+      reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
   async function create(form: FormData) {
     if (creating) return;
     setCreating(true);
@@ -69,7 +81,10 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
         </div>
         {editing && <CharacterSetup user={me.user} onDone={() => { setEditing(false); reload(); }} onCancel={() => setEditing(false)} />}
         <div className="stats">
-          <div className="stat"><b>{me.deaths}</b><span>muertes registradas</span></div>
+          <div className="stat">
+            <b>{me.deaths}</b><span>muertes registradas</span>
+            {me.user.isAdmin && me.deaths > 0 && <button className="link small-text" onClick={resetDeaths}>Reiniciar mis muertes</button>}
+          </div>
           <div className={`stat ${me.device.linked ? "ok" : "warn"}`}>
             <b>{me.device.linked ? "Vinculado" : "Sin vincular"}</b>
             <span>{me.device.linked ? `PokeLector · ${ago(me.device.lastSeen)}` : "Entra en PokeLector con esta cuenta"}</span>

@@ -27,3 +27,17 @@ export async function PATCH(request: Request) {
   if (problem) return fail(problem);
   return json({ user: await updateCharacter(user.id, body!.trainer as string, body!.color as string) });
 }
+
+// Solo el administrador: borra sus muertes de prueba. Las de un Nuzlocke en curso no se tocan.
+export async function DELETE(request: Request) {
+  const user = await currentUser(request);
+  if (!user) return fail("Sin sesión.", 401);
+  if (!user.isAdmin) return fail("Solo el administrador puede reiniciar sus muertes.", 403);
+  const removed = await sql(
+    `DELETE FROM deaths d WHERE d.user_id = $1 AND NOT EXISTS (
+       SELECT 1 FROM lockes l WHERE l.id = d.locke_id AND l.started_at IS NOT NULL AND d.received_at >= l.started_at)
+     RETURNING d.id`,
+    [user.id],
+  );
+  return json({ removed: removed.length });
+}
