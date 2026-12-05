@@ -11,8 +11,8 @@ const time = (value: string) => new Date(value).getTime();
 
 export async function standings(locke: LockeRow) {
   const [members, deaths, progress, matches, places, awards] = await Promise.all([
-    sql<{ id: number; nick: string; trainer: string | null; color: string | null; seat: number | null; badges: number; lives_bonus: number }>(
-      `SELECT u.id, u.nick, u.trainer, u.color, m.seat, m.badges, m.lives_bonus FROM locke_members m JOIN users u ON u.id = m.user_id
+    sql<{ id: number; nick: string; trainer: string | null; color: string | null; seat: number | null; badges: number; lives_bonus: number; lives_removed: number }>(
+      `SELECT u.id, u.nick, u.trainer, u.color, m.seat, m.badges, m.lives_bonus, m.lives_removed FROM locke_members m JOIN users u ON u.id = m.user_id
        WHERE m.locke_id = $1 ORDER BY m.seat NULLS LAST, m.joined_at`, [locke.id]),
     sql<{ id: number; user_id: number; nickname: string; species_name: string | null; species: number; level: number; pid: string; received_at: string; revoked: boolean; repeat: boolean }>(
       `SELECT d.id, d.user_id, d.nickname, d.species_name, d.species, d.level, d.pid, d.received_at, d.revoked, d.repeat
@@ -60,9 +60,9 @@ export async function standings(locke: LockeRow) {
     const achievements = [...auto, ...manual.map((a) => a.code)];
     const achievementPoints = achievements.reduce((sum, code) => sum + (achievement(code)?.points ?? 0), 0);
     const penalties = awards.filter((a) => a.user_id === m.id && a.kind === "penalty");
-    const penaltyPoints = penalties.reduce((sum, p) => sum + p.points, 0) + counted.length * DEATH_POINTS;
+    const penaltyPoints = penalties.reduce((sum, p) => sum + p.points, 0) + (counted.length + m.lives_removed) * DEATH_POINTS;
 
-    const lives = Math.max(0, locke.lives + m.lives_bonus - counted.length);
+    const lives = Math.max(0, locke.lives + m.lives_bonus - m.lives_removed - counted.length);
     const status = penalties.some((p) => p.code === "descalificacion") ? "descalificado"
       : lives === 0 || penalties.some((p) => p.code === "sin_pokemon") ? "eliminado" : "activo";
     const total = progression + pvp + achievementPoints + penaltyPoints;
@@ -70,7 +70,7 @@ export async function standings(locke: LockeRow) {
     return {
       id: m.id, nick: m.nick, trainer: m.trainer, color: m.color, seat: m.seat,
       badges: m.badges, medals: GYMS.filter((g) => done(g.id)).length,
-      deaths: counted.length, lives, maxLives: locke.lives + m.lives_bonus, livesBonus: m.lives_bonus,
+      deaths: counted.length, lives, maxLives: locke.lives + m.lives_bonus, livesBonus: m.lives_bonus, livesRemoved: m.lives_removed,
       progression, pvp, achievementPoints, penaltyPoints, total, status, tournamentsWon: wins.length,
       progress: mine.map((p) => ({ milestone: p.milestone, clean: p.clean, source: p.source, at: p.at })),
       achievements: achievements.map((code) => ({ code, auto: auto.includes(code), id: manual.find((a) => a.code === code)?.id ?? null })),

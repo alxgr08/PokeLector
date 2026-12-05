@@ -4,7 +4,7 @@ import { sql } from "./db";
 import { lockeChannel, publish } from "./realtime";
 
 export type EventKind = "game_join" | "game_leave" | "death" | "death_repeat" | "member_join" | "member_leave" | "start"
-  | "draw" | "milestone" | "tournament" | "award" | "revive" | "life" | "rules"
+  | "draw" | "milestone" | "tournament" | "award" | "revive" | "life" | "life_lost" | "rules"
   | "finish_request" | "finish_cancel" | "finish_rejected" | "finish";
 
 // Tope de eventos por Nuzlocke: al pasarlo se borran los más antiguos.

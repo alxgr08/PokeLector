@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { GYMS, LEAGUE, PENALTIES, TOURNAMENTS, milestoneLabel, placePoints, roman, semifinals, tournamentMilestone } from "@/lib/quadra";
+import { DEATH_POINTS, GYMS, LEAGUE, PENALTIES, TOURNAMENTS, milestoneLabel, placePoints, roman, semifinals, tournamentMilestone } from "@/lib/quadra";
 import { monName } from "../../api";
 import { TrainerCard, tint } from "../../character";
 import { Sprite } from "../../party";
 
 export type Player = {
   id: number; nick: string; trainer: string | null; color: string | null; seat: number | null;
-  medals: number; deaths: number; lives: number; maxLives: number; livesBonus: number;
+  medals: number; deaths: number; lives: number; maxLives: number; livesBonus: number; livesRemoved: number;
   progression: number; pvp: number; achievementPoints: number; penaltyPoints: number; total: number;
   status: "activo" | "eliminado" | "descalificado"; position: number | null; tournamentsWon: number;
   progress: { milestone: string; clean: boolean; source: string; at: string }[];
@@ -312,9 +312,11 @@ export function Cemetery({ player, mode, owner, act }: { player: Player; mode: "
         <span className="actions">
           <Lives player={player} />
           {owner && flexible && <button className="primary small" onClick={() => act("restore_life", { userId: player.id }, `¿Devolver una vida a ${player.nick}?`)}>+1 vida</button>}
+          {owner && player.lives > 0 && <button className="small" onClick={() => act("remove_life", { userId: player.id }, `¿Quitar una vida a ${player.nick}? Resta ${-DEATH_POINTS} punto, como una muerte.`)}>−1 vida</button>}
         </span>
       </div>
-      {player.livesBonus > 0 && <p className="muted small-text">El creador le ha devuelto {player.livesBonus} vida{player.livesBonus === 1 ? "" : "s"}.</p>}
+      {player.livesBonus > 0 && <p className="muted small-text">El creador le ha devuelto {player.livesBonus} vida{player.livesBonus === 1 ? "" : "s"} (no suman puntos).</p>}
+      {player.livesRemoved > 0 && <p className="muted small-text">El creador le ha quitado {player.livesRemoved} vida{player.livesRemoved === 1 ? "" : "s"} ({player.livesRemoved * DEATH_POINTS} puntos).</p>}
       {player.cemetery.length === 0 ? <p className="muted">Ningún Pokémon caído. ¡Bien!</p> : (
         <ul className="feed">
           {[...player.cemetery].reverse().map((d) => (

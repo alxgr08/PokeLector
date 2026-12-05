@@ -40,6 +40,7 @@ export function eventText(e: LockeEvent): string {
     case "award": return e.data.penalty ? `${who} recibió una sanción: ${e.data.name} (${e.data.points})${e.data.note ? ` · ${e.data.note}` : ""}` : `${who} consiguió el logro «${e.data.name}» (+${e.data.points})`;
     case "revive": return `El creador revivió a ${monName(e.data)} de ${who}: recupera una vida`;
     case "life": return `El creador devolvió una vida a ${who}`;
+    case "life_lost": return `El creador quitó una vida a ${who} (${e.data.points ?? -1} punto)`;
     case "finish_request": return `${who} propone finalizar el Nuzlocke: todos tienen que votar`;
     case "finish_cancel": return `${who} canceló la votación para finalizar`;
     case "finish_rejected": return `${who} votó que no: el Nuzlocke sigue`;

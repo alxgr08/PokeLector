@@ -2,7 +2,8 @@
 import { sql } from "./db";
 import { addEvent } from "./events";
 import type { LockeRow } from "./lockes";
-import { MILESTONES, TOURNAMENTS, achievement, penalty, semifinals } from "./quadra";
+import { DEATH_POINTS, MILESTONES, TOURNAMENTS, achievement, penalty, semifinals } from "./quadra";
+import { counted } from "./score";
 
 const int = (value: unknown) => (typeof value === "number" && Number.isInteger(value) ? value : null);
 
@@ -129,6 +130,20 @@ export async function leagueAction(locke: LockeRow, by: number, action: string, 
       if (!(await memberOf(locke.id, target))) return "Jugador no válido.";
       await sql("UPDATE locke_members SET lives_bonus = lives_bonus + 1 WHERE locke_id = $1 AND user_id = $2", [locke.id, target]);
       await addEvent(locke.id, target, "life", {});
+      return null;
+    }
+    // Quitar una vida vale en cualquier modo y resta los mismos puntos que una muerte.
+    case "remove_life": {
+      if (!(await memberOf(locke.id, target))) return "Jugador no válido.";
+      const [row] = await sql<{ left: number }>(
+        `SELECT $3::int + m.lives_bonus - m.lives_removed - (
+           SELECT count(*)::int FROM deaths d JOIN lockes l ON l.id = d.locke_id WHERE ${counted("$1")} AND d.user_id = $2
+         ) AS left FROM locke_members m WHERE m.locke_id = $1 AND m.user_id = $2`,
+        [locke.id, target, locke.lives],
+      );
+      if (!row || row.left <= 0) return "Ese jugador ya no tiene vidas.";
+      await sql("UPDATE locke_members SET lives_removed = lives_removed + 1 WHERE locke_id = $1 AND user_id = $2", [locke.id, target]);
+      await addEvent(locke.id, target, "life_lost", { points: DEATH_POINTS });
       return null;
     }
     default:
