@@ -50,19 +50,25 @@ export function CharacterPicker({ nick, value, onChange, champion = false }: {
           {(["hombre", "mujer"] as const).map((g) => (
             <button key={g} type="button" className={tab === g ? "active" : ""} onClick={() => setTab(g)}>{g === "hombre" ? "Hombre" : "Mujer"}</button>
           ))}
-          <button type="button" className={tab === "campeon" ? "active" : ""} disabled={!champion}
+          <button type="button" className={tab === "campeon" ? "active" : ""}
             title={champion ? "Versiones campeón" : "Gana un torneo para desbloquearlas"} onClick={() => setTab("campeon")}>
             {champion ? "★ Campeón" : "🔒 Campeón"}
           </button>
         </div>
-        {!champion && <p className="muted small-text picker-note">Las versiones campeón se desbloquean cuando ganas un torneo en un Nuzlocke.</p>}
+        {!champion && tab === "campeon" && <p className="muted small-text picker-note">🔒 Gana un torneo en un Nuzlocke para desbloquear estas versiones y elegir la que quieras.</p>}
         <div className="trainer-grid" role="radiogroup" aria-label="Entrenador">
-          {options.map((t) => (
-            <button key={t} type="button" role="radio" aria-checked={value.trainer === t} aria-label={trainerName(t)} title={trainerName(t)}
-              className={value.trainer === t ? "chosen" : ""} style={tint(value.color)} onClick={() => onChange({ ...value, trainer: t })}>
-              <Image src={trainerSrc(t)!} alt="" fill sizes="90px" unoptimized />
-            </button>
-          ))}
+          {options.map((t) => {
+            const locked = !champion && isChampion(t);
+            return (
+              <button key={t} type="button" role="radio" aria-checked={value.trainer === t} aria-disabled={locked}
+                aria-label={locked ? `${trainerName(t)} (bloqueado)` : trainerName(t)} title={locked ? `${trainerName(t)} · gana un torneo para desbloquearlo` : trainerName(t)}
+                className={`${value.trainer === t ? "chosen" : ""}${locked ? " locked" : ""}`} style={tint(value.color)}
+                onClick={() => { if (!locked) onChange({ ...value, trainer: t }); }}>
+                <Image src={trainerSrc(t)!} alt="" fill sizes="90px" unoptimized />
+                {locked && <span className="lock" aria-hidden>🔒</span>}
+              </button>
+            );
+          })}
         </div>
         <div className="palette" role="radiogroup" aria-label="Color">
           {(Object.keys(COLORS) as ColorKey[]).map((c) => (

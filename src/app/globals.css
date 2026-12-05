@@ -194,6 +194,10 @@ td { padding: 10px 6px; border-top: 1px solid var(--line-soft); }
 }
 .trainer-grid button img { object-fit: cover; object-position: top center; }
 .picker-note { margin: 0; }
+.trainer-grid button.locked { cursor: not-allowed; }
+.trainer-grid button.locked img { filter: grayscale(.35) brightness(.8); }
+.trainer-grid button.locked:hover { transform: none; }
+.trainer-grid .lock { position: absolute; right: 4px; bottom: 4px; font-size: 14px; filter: drop-shadow(0 1px 2px #000); }
 .trainer-grid button:hover { transform: translateY(-2px); }
 .trainer-grid button.chosen { border-color: var(--tint); background: color-mix(in srgb, var(--tint) 70%, black); }
 .palette { display: flex; flex-wrap: wrap; gap: 10px; }
