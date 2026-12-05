@@ -141,7 +141,7 @@ async function setPlaces(lockeId: number, tournament: number, order: number[]) {
   for (const [i, id] of order.entries()) {
     await sql("INSERT INTO locke_places (locke_id, tournament, user_id, place) VALUES ($1, $2, $3, $4)", [lockeId, tournament, id, i + 1]);
   }
-  const [winner] = await sql<{ nick: string }>("SELECT nick FROM users WHERE id = $1", [order[0]]);
+  const [winner] = await sql<{ nick: string }>("UPDATE users SET champion = TRUE WHERE id = $1 RETURNING nick", [order[0]]);
   await addEvent(lockeId, order[0], "tournament", { tournament, winner: winner?.nick });
   return null;
 }

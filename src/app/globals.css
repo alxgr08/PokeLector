@@ -167,7 +167,9 @@ td { padding: 10px 6px; border-top: 1px solid var(--line-soft); }
   border: 1px solid color-mix(in srgb, var(--tint) 60%, white); box-shadow: 0 12px 30px color-mix(in srgb, var(--tint) 25%, transparent);
 }
 .trainer-art { position: relative; min-height: 0; }
-.trainer-art img { object-fit: contain; object-position: bottom center; }
+.trainer-art img { object-fit: cover; object-position: top center; }
+.trainer-card.full { aspect-ratio: 9 / 16; }
+.trainer-card.full .trainer-art img { object-fit: contain; object-position: bottom center; padding-top: 8px; }
 .trainer-empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: 42px; color: rgba(255, 255, 255, .6); }
 .trainer-label {
   display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 8px 12px 10px; color: #fff;
@@ -177,6 +179,7 @@ td { padding: 10px 6px; border-top: 1px solid var(--line-soft); }
 .trainer-label small { flex-basis: 100%; font-size: 12px; color: rgba(255, 255, 255, .8); }
 .trainer-label .pill { margin-left: 0; color: #fff; border-color: rgba(255, 255, 255, .35); }
 .trainer-card.sm { width: 112px; flex: none; }
+.trainer-card.sm.full { width: 130px; }
 .trainer-card.sm .trainer-label { padding: 5px 8px; }
 .trainer-card.sm .trainer-label b { font-size: 13px; }
 .trainer-card.lg { width: 220px; }
@@ -189,7 +192,8 @@ td { padding: 10px 6px; border-top: 1px solid var(--line-soft); }
   position: relative; aspect-ratio: 4 / 5; overflow: hidden; padding: 0; border-radius: 12px; cursor: pointer;
   border: 2px solid var(--line-soft); background: color-mix(in srgb, var(--tint) 22%, rgba(0, 0, 0, .3)); transition: transform .12s, border-color .12s;
 }
-.trainer-grid button img { object-fit: contain; object-position: bottom center; }
+.trainer-grid button img { object-fit: cover; object-position: top center; }
+.picker-note { margin: 0; }
 .trainer-grid button:hover { transform: translateY(-2px); }
 .trainer-grid button.chosen { border-color: var(--tint); background: color-mix(in srgb, var(--tint) 70%, black); }
 .palette { display: flex; flex-wrap: wrap; gap: 10px; }

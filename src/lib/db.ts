@@ -1,4 +1,5 @@
 // Acceso a datos: Neon Postgres en producción (DATABASE_URL) y PGlite en local, con el mismo SQL.
+import { LEGACY_TRAINERS_SQL } from "./character";
 export type Row = Record<string, unknown>;
 type Query = (text: string, params?: unknown[]) => Promise<Row[]>;
 
@@ -153,10 +154,14 @@ const SCHEMA = [
     at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS seen_at TIMESTAMPTZ`,
+  LEGACY_TRAINERS_SQL,
+  // Versiones campeón: se desbloquean para siempre al ganar un torneo, aunque luego se borre el Nuzlocke.
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS champion BOOLEAN NOT NULL DEFAULT FALSE`,
+  `UPDATE users SET champion = TRUE WHERE NOT champion AND id IN (SELECT user_id FROM locke_places WHERE place = 1)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS locke_awards_once ON locke_awards (locke_id, user_id, code) WHERE kind = 'achievement'`,
 ];
 // Súbelo al cambiar SCHEMA: así cada arranque en frío hace una sola consulta en vez de todo el esquema.
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 13;
 
 const cache = globalThis as unknown as { cuadraloqueDb?: Promise<Query> | null };
 

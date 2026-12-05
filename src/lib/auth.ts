@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
-import { isColor, isTrainer } from "./character";
+import { isChampion, isColor, isTrainer } from "./character";
 import { sql } from "./db";
 
 export type User = { id: number; nick: string; isAdmin: boolean; trainer: string | null; color: string | null };
@@ -46,8 +46,9 @@ export function checkCredentials(nick: unknown, password: unknown): string | nul
   return null;
 }
 
-export function checkCharacter(trainer: unknown, color: unknown): string | null {
+export function checkCharacter(trainer: unknown, color: unknown, championUnlocked = false): string | null {
   if (!isTrainer(trainer)) return "Elige un entrenador.";
+  if (isChampion(trainer) && !championUnlocked) return "Las versiones campeón se desbloquean al ganar un torneo.";
   if (!isColor(color)) return "Elige un color.";
   return null;
 }
@@ -62,6 +63,12 @@ export async function createUser(nick: string, password: string, trainer: string
     [nick, key, hash, admin, trainer, color],
   );
   return rows[0] ? toUser(rows[0]) : null;
+}
+
+// Versiones campeón: el jugador ha ganado al menos un torneo.
+export async function championUnlocked(userId: number): Promise<boolean> {
+  const [row] = await sql<{ champion: boolean }>("SELECT champion FROM users WHERE id = $1", [userId]);
+  return row?.champion ?? false;
 }
 
 export async function updateCharacter(userId: number, trainer: string, color: string): Promise<User | null> {

@@ -73,13 +73,13 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
       <div className="home-main">
       <section className="hero profile" style={tint(me.user.color)}>
         <div className="profile-head">
-          <TrainerCard nick={me.user.nick} trainer={me.user.trainer} color={me.user.color} size="sm" />
+          <TrainerCard nick={me.user.nick} trainer={me.user.trainer} color={me.user.color} size="sm" full />
           <div>
             <h1>Bienvenido, <span className="tinted">{me.user.nick}</span></h1>
             {!editing && <button className="link" onClick={() => setEditing(true)}>Editar personaje</button>}
           </div>
         </div>
-        {editing && <CharacterSetup user={me.user} onDone={() => { setEditing(false); reload(); }} onCancel={() => setEditing(false)} />}
+        {editing && <CharacterSetup user={me.user} champion={me.champion} onDone={() => { setEditing(false); reload(); }} onCancel={() => setEditing(false)} />}
         <div className="stats">
           <div className="stat">
             <b>{me.deaths}</b><span>muertes registradas</span>

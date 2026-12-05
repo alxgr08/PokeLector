@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { COLORS, TRAINERS, colorHex, isTrainer, trainerSrc, type ColorKey } from "@/lib/character";
+import { COLORS, TRAINERS, championsFor, colorHex, genderOf, isChampion, isTrainer, trainerName, trainerSrc, type ColorKey, type Gender } from "@/lib/character";
 import { api, type User } from "./api";
 
 export type Character = { trainer: string; color: ColorKey };
@@ -17,13 +17,13 @@ export function tint(color: string | null | undefined): CSSProperties {
   return { "--tint": colorHex(color) } as CSSProperties;
 }
 
-// Tarjeta del jugador: su entrenador sobre el color que eligió.
-export function TrainerCard({ nick, trainer, color, size = "md", children }: {
-  nick: string; trainer: string | null; color: string | null; size?: "xs" | "sm" | "md" | "lg"; children?: ReactNode;
+// Tarjeta del jugador: su entrenador sobre el color que eligió. Por defecto se ve de medio cuerpo; full muestra el cuerpo entero.
+export function TrainerCard({ nick, trainer, color, size = "md", full = false, children }: {
+  nick: string; trainer: string | null; color: string | null; size?: "xs" | "sm" | "md" | "lg"; full?: boolean; children?: ReactNode;
 }) {
   const src = trainerSrc(trainer);
   return (
-    <div className={`trainer-card ${size}`} style={tint(color)}>
+    <div className={`trainer-card ${size}${full ? " full" : ""}`} style={tint(color)}>
       <div className="trainer-art">
         {src ? <Image src={src} alt="" fill sizes="240px" unoptimized /> : <span className="trainer-empty">?</span>}
       </div>
@@ -32,26 +32,35 @@ export function TrainerCard({ nick, trainer, color, size = "md", children }: {
   );
 }
 
-// Entrenadores (hombre o mujer) y paleta de colores, con vista previa de la tarjeta.
-export function CharacterPicker({ nick, value, onChange }: { nick: string; value: Character; onChange: (value: Character) => void }) {
-  const [gender, setGender] = useState<keyof typeof TRAINERS>(value.trainer.startsWith("m") ? "mujer" : "hombre");
+type Tab = Gender | "campeon";
+
+// Protagonistas (hombre o mujer), versiones campeón si están desbloqueadas y paleta de colores.
+export function CharacterPicker({ nick, value, onChange, champion = false }: {
+  nick: string; value: Character; onChange: (value: Character) => void; champion?: boolean;
+}) {
+  const [tab, setTab] = useState<Tab>(isChampion(value.trainer) ? "campeon" : genderOf(value.trainer));
+  const options = tab === "campeon" ? [...championsFor("hombre"), ...championsFor("mujer")] : TRAINERS[tab];
   return (
     <div className="picker">
-      <TrainerCard nick={nick || "Tu nick"} trainer={value.trainer} color={value.color} size="lg" />
+      <TrainerCard nick={nick || "Tu nick"} trainer={value.trainer} color={value.color} size="lg">
+        <small>{trainerName(value.trainer)}</small>
+      </TrainerCard>
       <div className="picker-options">
         <div className="tabs">
           {(["hombre", "mujer"] as const).map((g) => (
-            <button key={g} type="button" className={gender === g ? "active" : ""}
-              onClick={() => { setGender(g); onChange({ ...value, trainer: TRAINERS[g][0] }); }}>
-              {g === "hombre" ? "Hombre" : "Mujer"}
-            </button>
+            <button key={g} type="button" className={tab === g ? "active" : ""} onClick={() => setTab(g)}>{g === "hombre" ? "Hombre" : "Mujer"}</button>
           ))}
+          <button type="button" className={tab === "campeon" ? "active" : ""} disabled={!champion}
+            title={champion ? "Versiones campeón" : "Gana un torneo para desbloquearlas"} onClick={() => setTab("campeon")}>
+            {champion ? "★ Campeón" : "🔒 Campeón"}
+          </button>
         </div>
+        {!champion && <p className="muted small-text picker-note">Las versiones campeón se desbloquean cuando ganas un torneo en un Nuzlocke.</p>}
         <div className="trainer-grid" role="radiogroup" aria-label="Entrenador">
-          {TRAINERS[gender].map((t) => (
-            <button key={t} type="button" role="radio" aria-checked={value.trainer === t} aria-label={`Entrenador ${t}`}
+          {options.map((t) => (
+            <button key={t} type="button" role="radio" aria-checked={value.trainer === t} aria-label={trainerName(t)} title={trainerName(t)}
               className={value.trainer === t ? "chosen" : ""} style={tint(value.color)} onClick={() => onChange({ ...value, trainer: t })}>
-              <Image src={trainerSrc(t)!} alt="" fill sizes="80px" unoptimized />
+              <Image src={trainerSrc(t)!} alt="" fill sizes="90px" unoptimized />
             </button>
           ))}
         </div>
@@ -74,7 +83,7 @@ export function initialCharacter(user?: Pick<User, "trainer" | "color">): Charac
 }
 
 // Crear o cambiar el personaje de una cuenta que ya existe.
-export function CharacterSetup({ user, onDone, onCancel }: { user: User; onDone: () => void; onCancel?: () => void }) {
+export function CharacterSetup({ user, champion = false, onDone, onCancel }: { user: User; champion?: boolean; onDone: () => void; onCancel?: () => void }) {
   const [value, setValue] = useState(() => initialCharacter(user));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -94,7 +103,7 @@ export function CharacterSetup({ user, onDone, onCancel }: { user: User; onDone:
     <section className="card character-setup">
       <h2>{user.trainer ? "Editar personaje" : "Crea tu personaje"}</h2>
       {!user.trainer && <p className="muted">Elige tu entrenador y tu color. Así te verán los demás jugadores en cada Nuzlocke.</p>}
-      <CharacterPicker nick={user.nick} value={value} onChange={setValue} />
+      <CharacterPicker nick={user.nick} value={value} onChange={setValue} champion={champion} />
       {error && <p className="error">{error}</p>}
       <div className="setup-actions">
         {onCancel && <button className="link" type="button" onClick={onCancel}>Cancelar</button>}
