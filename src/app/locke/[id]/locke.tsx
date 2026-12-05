@@ -127,8 +127,17 @@ function MemberArea({ detail, act, reload, meId }: { detail: Detail; act: (a: st
       const update = data as { userId: number; live?: Mon[]; liveAt?: string; liveClosedAt?: string | null };
       if (update.live) setTeams((list) => applyLive(list, { ...update, live: update.live! }));
       else loadTeams();
+    } else if (name === "changed") {
+      loadAll(); reload();
     }
   }, () => { loadAll(); reload(); });
+
+  // Sin canal en vivo (desconectado o sin configurar), se consulta cada 15 s mientras la pestaña está visible.
+  useEffect(() => {
+    if (mode === "live" || mode === "connecting") return;
+    const timer = setInterval(() => { if (document.visibilityState === "visible") { loadAll(); reload(); } }, 15000);
+    return () => clearInterval(timer);
+  }, [mode, loadAll, reload]);
 
   async function settingsAct(action: string, extra: Record<string, unknown> = {}, confirmText?: string) {
     await act(action, extra, confirmText);

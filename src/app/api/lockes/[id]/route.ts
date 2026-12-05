@@ -5,6 +5,7 @@ import { addEvent, clearEvents } from "@/lib/events";
 import { finishAction, finishVotes } from "@/lib/finish";
 import { draw, leagueAction } from "@/lib/league";
 import { addMember, checkRules, getLocke, isMember, summary, type LockeRow } from "@/lib/lockes";
+import { lockeChannel, publish } from "@/lib/realtime";
 
 async function load(request: Request, ctx: RouteContext<"/api/lockes/[id]">) {
   const user = await currentUser(request);
@@ -147,6 +148,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/lockes/[id]
   const { user, locke } = await load(request, ctx);
   if (!user) return fail("Sin sesión.", 401);
   if (!locke) return fail("Ese Nuzlocke no existe.", 404);
-  const problem = await act(user, locke, (await readBody(request)) ?? {});
-  return problem ? fail(problem) : json({ ok: true });
+  const body = (await readBody(request)) ?? {};
+  const problem = await act(user, locke, body);
+  if (problem) return fail(problem);
+  // Cualquier cambio se avisa a los miembros conectados para que recarguen sin pulsar F5.
+  if (body.action !== "delete") await publish(lockeChannel(locke.id), "changed", { action: String(body.action ?? "") });
+  return json({ ok: true });
 }
