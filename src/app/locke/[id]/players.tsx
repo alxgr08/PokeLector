@@ -8,11 +8,11 @@ import { playing, type Member } from "./forum";
 import { Cemetery, type Standings } from "./league";
 
 // Tarjeta de cada jugador; al pulsarla se ve su equipo y sus muertes.
-export function Players({ members, teams, standings, owner, act }: {
-  members: Member[]; teams: Team[] | null; standings: Standings | null; owner: boolean;
+export function Players({ meId, members, teams, standings, owner, act }: {
+  meId: number; members: Member[]; teams: Team[] | null; standings: Standings | null; owner: boolean;
   act: (action: string, extra?: Record<string, unknown>, confirmText?: string) => Promise<void>;
 }) {
-  const [selected, setSelected] = useState<number | null>(members[0]?.id ?? null);
+  const [selected, setSelected] = useState<number | null>(members.some((m) => m.id === meId) ? meId : members[0]?.id ?? null);
   const member = members.find((m) => m.id === selected);
   const team = teams?.find((t) => t.id === selected);
   const started = standings?.rules.started ?? false;

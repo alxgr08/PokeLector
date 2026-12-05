@@ -19,7 +19,7 @@ function Teams() {
   useEffect(() => {
     api<{ mine: Locke[] }>("/api/lockes").then(({ mine }) => {
       setLockes(mine);
-      setSelected((mine.find((l) => l.status === "closed") ?? mine[0])?.id ?? null);
+      setSelected(mine[0]?.id ?? null);
     }).catch((e: Error) => setError(e.message));
   }, []);
 

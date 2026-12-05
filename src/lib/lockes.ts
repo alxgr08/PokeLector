@@ -35,7 +35,12 @@ export async function isMember(lockeId: number, userId: number): Promise<boolean
 }
 
 export async function lockesOf(userId: number): Promise<LockeRow[]> {
-  return sql<LockeRow>(`${SELECT} WHERE l.id IN (SELECT locke_id FROM locke_members WHERE user_id = $1) ORDER BY l.created_at DESC`, [userId]);
+  // Primero el Nuzlocke donde el jugador envió equipo más recientemente desde PokeLector.
+  return sql<LockeRow>(
+    `${SELECT} WHERE l.id IN (SELECT locke_id FROM locke_members WHERE user_id = $1)
+     ORDER BY (SELECT GREATEST(t.uploaded_at, t.live_at) FROM locke_teams t WHERE t.locke_id = l.id AND t.user_id = $1) DESC NULLS LAST, l.created_at DESC`,
+    [userId],
+  );
 }
 
 export async function openLockes(userId: number) {

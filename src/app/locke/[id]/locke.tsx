@@ -31,7 +31,7 @@ export default function LockeView() {
   return <Shell>{(me) => <LockePage id={Number(id)} me={me} />}</Shell>;
 }
 
-function LockePage({ id }: { id: number; me: Me }) {
+function LockePage({ id, me }: { id: number; me: Me }) {
   const router = useRouter();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState("");
@@ -81,13 +81,13 @@ function LockePage({ id }: { id: number; me: Me }) {
             {detail.canDelete && <button className="danger" onClick={() => act("delete", {}, DELETE_TEXT)}>Borrar Nuzlocke</button>}
           </div>
         </section>
-      ) : <MemberArea detail={detail} act={act} reload={load} />}
+      ) : <MemberArea detail={detail} act={act} reload={load} meId={me.user.id} />}
     </>
   );
 }
 
 // Pestañas para los miembros. Un solo canal en vivo alimenta el foro, los equipos y los contadores.
-function MemberArea({ detail, act, reload }: { detail: Detail; act: (a: string, e?: Record<string, unknown>, c?: string) => Promise<void>; reload: () => void }) {
+function MemberArea({ detail, act, reload, meId }: { detail: Detail; act: (a: string, e?: Record<string, unknown>, c?: string) => Promise<void>; reload: () => void; meId: number }) {
   const { locke, members, pending, role } = detail;
   const owner = role === "owner";
   const [tab, setTab] = useState<Tab>(() => {
@@ -148,7 +148,7 @@ function MemberArea({ detail, act, reload }: { detail: Detail; act: (a: string, 
           onOlder={(older) => setEvents((list) => list && { ...list, events: [...older, ...list.events] })} />
       )}
       {tab === "clasificacion" && <Ranking data={standings} owner={owner} act={settingsAct} />}
-      {tab === "jugadores" && <Players members={members} teams={teams} standings={standings} owner={owner} act={settingsAct} />}
+      {tab === "jugadores" && <Players meId={meId} members={members} teams={teams} standings={standings} owner={owner} act={settingsAct} />}
       {tab === "gimnasios" && <Gyms data={standings} owner={owner} act={settingsAct} />}
       {tab === "torneos" && <Tournaments data={standings} owner={owner} act={settingsAct} />}
       {tab === "configuracion" && (
