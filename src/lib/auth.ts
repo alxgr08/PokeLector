@@ -46,9 +46,9 @@ export function checkCredentials(nick: unknown, password: unknown): string | nul
   return null;
 }
 
-export function checkCharacter(trainer: unknown, color: unknown, championUnlocked = false): string | null {
+export function checkCharacter(trainer: unknown, color: unknown, owned: readonly string[] = []): string | null {
   if (!isTrainer(trainer)) return "Elige un entrenador.";
-  if (isChampion(trainer) && !championUnlocked) return "Las versiones campeón se desbloquean al ganar un torneo.";
+  if (isChampion(trainer) && !owned.includes(trainer)) return "Esa versión campeón no es tuya: se gana al ganar un Nuzlocke.";
   if (!isColor(color)) return "Elige un color.";
   return null;
 }
@@ -65,10 +65,24 @@ export async function createUser(nick: string, password: string, trainer: string
   return rows[0] ? toUser(rows[0]) : null;
 }
 
-// Versiones campeón: el jugador ha ganado al menos un torneo.
-export async function championUnlocked(userId: number): Promise<boolean> {
-  const [row] = await sql<{ champion: boolean }>("SELECT champion FROM users WHERE id = $1", [userId]);
-  return row?.champion ?? false;
+// Versiones campeón: cada Nuzlocke ganado da derecho a elegir una; las elegidas quedan para siempre.
+export async function champions(userId: number): Promise<{ owned: string[]; available: number }> {
+  const [[user], owned] = await Promise.all([
+    sql<{ credits: number }>("SELECT champion_credits AS credits FROM users WHERE id = $1", [userId]),
+    sql<{ trainer: string }>("SELECT trainer FROM user_champions WHERE user_id = $1 ORDER BY at", [userId]),
+  ]);
+  return { owned: owned.map((o) => o.trainer), available: Math.max(0, (user?.credits ?? 0) - owned.length) };
+}
+
+// Gasta uno de sus premios en una versión campeón nueva.
+export async function claimChampion(userId: number, trainer: string): Promise<boolean> {
+  const rows = await sql(
+    `INSERT INTO user_champions (user_id, trainer)
+     SELECT $1, $2 WHERE (SELECT champion_credits FROM users WHERE id = $1) > (SELECT count(*) FROM user_champions WHERE user_id = $1)
+     ON CONFLICT DO NOTHING RETURNING trainer`,
+    [userId, trainer],
+  );
+  return rows.length > 0;
 }
 
 export async function updateCharacter(userId: number, trainer: string, color: string): Promise<User | null> {

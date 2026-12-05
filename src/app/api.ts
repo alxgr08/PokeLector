@@ -7,8 +7,9 @@ export function monName(d: Pick<Death, "nickname" | "speciesName" | "species">):
   const species = d.speciesName ?? `#${d.species}`;
   return d.nickname && d.nickname.toLowerCase() !== species.toLowerCase() ? `${d.nickname} (${species})` : species;
 }
-export type Locke = { id: number; name: string; owner: string; maxPlayers: number; status: "open" | "closed"; startedAt: string | null; members: number; lives: number; mode: "serio" | "flexible" };
-export type Me = { user: User; deaths: number; device: { linked: boolean; lastSeen: string | null }; activity?: (LockeEvent & { lockeId: number; lockeName: string })[]; champion?: boolean };
+export type Locke = { id: number; name: string; owner: string; maxPlayers: number; status: "open" | "closed" | "finished"; startedAt: string | null; members: number; lives: number; mode: "serio" | "flexible";
+  finishedAt: string | null; finishRequestedAt: string | null; winners: number[] };
+export type Me = { user: User; deaths: number; device: { linked: boolean; lastSeen: string | null }; activity?: (LockeEvent & { lockeId: number; lockeName: string })[]; champion?: { owned: string[]; available: number } };
 
 export async function api<T>(path: string, init?: RequestInit & { body?: string }): Promise<T> {
   const response = await fetch(path, { ...init, headers: { "Content-Type": "application/json" }, cache: "no-store" });

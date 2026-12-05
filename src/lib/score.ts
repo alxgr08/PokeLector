@@ -4,7 +4,8 @@ import { ACHIEVEMENTS, DEATH_POINTS, GYMS, TOURNAMENTS, achievement, milestonePo
 import type { LockeRow } from "./lockes";
 
 // Muertes que cuentan: desde que empezó, sin las revividas en modo flexible ni las de un Pokémon ya muerto.
-export const counted = (locke: string) => `d.locke_id = ${locke} AND l.started_at IS NOT NULL AND d.received_at >= l.started_at AND NOT d.revoked AND NOT d.repeat`;
+export const counted = (locke: string) => `d.locke_id = ${locke} AND l.started_at IS NOT NULL AND d.received_at >= l.started_at
+  AND (l.finished_at IS NULL OR d.received_at <= l.finished_at) AND NOT d.revoked AND NOT d.repeat`;
 
 const time = (value: string) => new Date(value).getTime();
 
@@ -16,7 +17,8 @@ export async function standings(locke: LockeRow) {
     sql<{ id: number; user_id: number; nickname: string; species_name: string | null; species: number; level: number; pid: string; received_at: string; revoked: boolean; repeat: boolean }>(
       `SELECT d.id, d.user_id, d.nickname, d.species_name, d.species, d.level, d.pid, d.received_at, d.revoked, d.repeat
        FROM deaths d JOIN lockes l ON l.id = d.locke_id
-       WHERE d.locke_id = $1 AND l.started_at IS NOT NULL AND d.received_at >= l.started_at ORDER BY d.id`, [locke.id]),
+       WHERE d.locke_id = $1 AND l.started_at IS NOT NULL AND d.received_at >= l.started_at
+         AND (l.finished_at IS NULL OR d.received_at <= l.finished_at) ORDER BY d.id`, [locke.id]),
     sql<{ user_id: number; milestone: string; clean: boolean; source: string; at: string }>(
       "SELECT user_id, milestone, clean, source, at FROM locke_progress WHERE locke_id = $1 ORDER BY at", [locke.id]),
     sql<{ tournament: number; match: string; winner_id: number; loser_id: number }>(
@@ -87,7 +89,7 @@ export async function standings(locke: LockeRow) {
   })).sort((a, b) => (a.position ?? 99) - (b.position ?? 99) || b.total - a.total);
 
   return {
-    rules: { lives: locke.lives, mode: locke.mode, started: Boolean(locke.started_at) },
+    rules: { lives: locke.lives, mode: locke.mode, started: Boolean(locke.started_at), finished: locke.status === "finished", winners: locke.winners ?? [] },
     players: ranked,
     matches,
     places,

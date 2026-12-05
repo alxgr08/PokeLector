@@ -9,19 +9,23 @@ export type LockeRow = {
   owner_id: number;
   owner: string;
   max_players: number;
-  status: "open" | "closed";
+  status: "open" | "closed" | "finished";
   started_at: string | null;
+  finished_at: string | null;
+  finish_requested_at: string | null;
+  winners: number[];
   members: number;
   lives: number;
   mode: "serio" | "flexible";
 };
 
-const SELECT = `SELECT l.id, l.name, l.owner_id, o.nick AS owner, l.max_players, l.status, l.started_at, l.lives, l.mode,
+const SELECT = `SELECT l.id, l.name, l.owner_id, o.nick AS owner, l.max_players, l.status, l.started_at, l.lives, l.mode, l.finished_at, l.finish_requested_at, l.winners,
   (SELECT count(*)::int FROM locke_members m WHERE m.locke_id = l.id) AS members
   FROM lockes l JOIN users o ON o.id = l.owner_id`;
 
 export function summary(l: LockeRow) {
-  return { id: l.id, name: l.name, owner: l.owner, maxPlayers: l.max_players, status: l.status, startedAt: l.started_at, members: l.members, lives: l.lives, mode: l.mode };
+  return { id: l.id, name: l.name, owner: l.owner, maxPlayers: l.max_players, status: l.status, startedAt: l.started_at, members: l.members, lives: l.lives, mode: l.mode,
+    finishedAt: l.finished_at, finishRequestedAt: l.finish_requested_at, winners: l.winners ?? [] };
 }
 
 export async function getLocke(id: number): Promise<LockeRow | null> {

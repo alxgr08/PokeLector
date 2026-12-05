@@ -39,7 +39,7 @@ function Teams() {
           <section className="card">
             <label>Nuzlocke
               <select value={selected ?? ""} onChange={(e) => setSelected(Number(e.target.value))}>
-                {lockes.map((l) => <option key={l.id} value={l.id}>{l.name}{l.status === "closed" ? " · en curso" : ""}</option>)}
+                {lockes.map((l) => <option key={l.id} value={l.id}>{l.name}{l.status === "closed" ? " · en curso" : l.status === "finished" ? " · finalizado" : ""}</option>)}
               </select>
             </label>
           </section>

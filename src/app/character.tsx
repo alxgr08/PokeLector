@@ -33,11 +33,14 @@ export function TrainerCard({ nick, trainer, color, size = "md", full = false, c
 }
 
 type Tab = Gender | "campeon";
+export type Champions = { owned: string[]; available: number };
+const NONE: Champions = { owned: [], available: 0 };
 
 // Protagonistas (hombre o mujer), versiones campeón si están desbloqueadas y paleta de colores.
-export function CharacterPicker({ nick, value, onChange, champion = false }: {
-  nick: string; value: Character; onChange: (value: Character) => void; champion?: boolean;
+export function CharacterPicker({ nick, value, onChange, champions = NONE }: {
+  nick: string; value: Character; onChange: (value: Character) => void; champions?: Champions;
 }) {
+  const canClaim = champions.available > 0;
   const [tab, setTab] = useState<Tab>(isChampion(value.trainer) ? "campeon" : genderOf(value.trainer));
   const options = tab === "campeon" ? [...championsFor("hombre"), ...championsFor("mujer")] : TRAINERS[tab];
   return (
@@ -50,18 +53,25 @@ export function CharacterPicker({ nick, value, onChange, champion = false }: {
           {(["hombre", "mujer"] as const).map((g) => (
             <button key={g} type="button" className={tab === g ? "active" : ""} onClick={() => setTab(g)}>{g === "hombre" ? "Hombre" : "Mujer"}</button>
           ))}
-          <button type="button" className={tab === "campeon" ? "active" : ""}
-            title={champion ? "Versiones campeón" : "Gana un torneo para desbloquearlas"} onClick={() => setTab("campeon")}>
-            {champion ? "★ Campeón" : "🔒 Campeón"}
+          <button type="button" className={tab === "campeon" ? "active" : ""} onClick={() => setTab("campeon")}>
+            {canClaim || champions.owned.length ? "★ Campeón" : "🔒 Campeón"}
           </button>
         </div>
-        {!champion && tab === "campeon" && <p className="muted small-text picker-note">🔒 Gana un torneo en un Nuzlocke para desbloquear estas versiones y elegir la que quieras.</p>}
+        {tab === "campeon" && (
+          <p className="muted small-text picker-note">
+            {canClaim
+              ? `★ Ganaste un Nuzlocke: elige ${champions.available === 1 ? "una versión campeón" : `${champions.available} versiones campeón`}. Será tuya para siempre.`
+              : champions.owned.length
+                ? "Puedes usar tus versiones campeón. Gana otro Nuzlocke para conseguir una más."
+                : "🔒 Gana un Nuzlocke para elegir una de estas versiones campeón. Cada Nuzlocke ganado da una."}
+          </p>
+        )}
         <div className="trainer-grid" role="radiogroup" aria-label="Entrenador">
           {options.map((t) => {
-            const locked = !champion && isChampion(t);
+            const locked = isChampion(t) && !champions.owned.includes(t) && !canClaim;
             return (
               <button key={t} type="button" role="radio" aria-checked={value.trainer === t} aria-disabled={locked}
-                aria-label={locked ? `${trainerName(t)} (bloqueado)` : trainerName(t)} title={locked ? `${trainerName(t)} · gana un torneo para desbloquearlo` : trainerName(t)}
+                aria-label={locked ? `${trainerName(t)} (bloqueado)` : trainerName(t)} title={locked ? `${trainerName(t)} · gana un Nuzlocke para conseguirlo` : trainerName(t)}
                 className={`${value.trainer === t ? "chosen" : ""}${locked ? " locked" : ""}`} style={tint(value.color)}
                 onClick={() => { if (!locked) onChange({ ...value, trainer: t }); }}>
                 <Image src={trainerSrc(t)!} alt="" fill sizes="90px" unoptimized />
@@ -89,15 +99,17 @@ export function initialCharacter(user?: Pick<User, "trainer" | "color">): Charac
 }
 
 // Crear o cambiar el personaje de una cuenta que ya existe.
-export function CharacterSetup({ user, champion = false, onDone, onCancel }: { user: User; champion?: boolean; onDone: () => void; onCancel?: () => void }) {
+export function CharacterSetup({ user, champions = NONE, onDone, onCancel }: { user: User; champions?: Champions; onDone: () => void; onCancel?: () => void }) {
   const [value, setValue] = useState(() => initialCharacter(user));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function save() {
+    const claim = isChampion(value.trainer) && !champions.owned.includes(value.trainer);
+    if (claim && !confirm(`¿Quedarte con ${trainerName(value.trainer)}? Gastas tu premio de Nuzlocke ganado: es una sola versión campeón por Nuzlocke y no se puede cambiar por otra.`)) return;
     setBusy(true); setError("");
     try {
-      await api("/api/me", { method: "PATCH", body: JSON.stringify(value) });
+      await api("/api/me", { method: "PATCH", body: JSON.stringify({ ...value, claim }) });
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -109,7 +121,7 @@ export function CharacterSetup({ user, champion = false, onDone, onCancel }: { u
     <section className="card character-setup">
       <h2>{user.trainer ? "Editar personaje" : "Crea tu personaje"}</h2>
       {!user.trainer && <p className="muted">Elige tu entrenador y tu color. Así te verán los demás jugadores en cada Nuzlocke.</p>}
-      <CharacterPicker nick={user.nick} value={value} onChange={setValue} champion={champion} />
+      <CharacterPicker nick={user.nick} value={value} onChange={setValue} champions={champions} />
       {error && <p className="error">{error}</p>}
       <div className="setup-actions">
         {onCancel && <button className="link" type="button" onClick={onCancel}>Cancelar</button>}

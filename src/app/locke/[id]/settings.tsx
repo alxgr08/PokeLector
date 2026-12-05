@@ -136,7 +136,10 @@ export function Settings({ locke, members, pending, owner, canDelete, total, act
         <section className="card">
           <h2>{owner ? "Zona del creador" : "Administración"}</h2>
           <div className="danger-zone">
-            {owner && open ? <button className="primary" onClick={() => act("close", {}, `¿Empezar el Nuzlocke? Se sortean los puestos J1–J4 al azar, cada jugador empieza con ${locke.lives} vidas (modo ${locke.mode}) y desde ahora cuentan muertes y medallas. Vidas y modo ya no se podrán cambiar.`)}>Empezar Nuzlocke</button> : <span />}
+            {owner && locke.status === "closed" && !locke.finishRequestedAt && (
+              <button className="primary" onClick={() => act("finish_request", {}, "¿Proponer el final del Nuzlocke? Todos los jugadores tienen que votar que sí. Al terminar gana quien tenga más puntos en la clasificación.")}>Finalizar Nuzlocke</button>
+            )}
+            {owner && open ? <button className="primary" onClick={() => act("close", {}, `¿Empezar el Nuzlocke? Se sortean los puestos J1–J4 al azar, cada jugador empieza con ${locke.lives} vidas (modo ${locke.mode}) y desde ahora cuentan muertes y medallas. Vidas y modo ya no se podrán cambiar.`)}>Empezar Nuzlocke</button> : locke.status !== "closed" && <span />}
             <button className="danger" onClick={() => act("delete", {}, DELETE_TEXT)}>Borrar Nuzlocke</button>
           </div>
         </section>

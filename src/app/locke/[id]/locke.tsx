@@ -9,11 +9,13 @@ import { LockeStatus } from "../../home";
 import { LivePill, useLockeChannel } from "../../live";
 import Shell from "../../shell";
 import { Forum, type LockeEvent, type Member } from "./forum";
+import { Finish } from "./finish";
 import { Gyms, Ranking, Tournaments, type Standings } from "./league";
 import { Players } from "./players";
 import { DELETE_TEXT, Settings } from "./settings";
 
-type Detail = { locke: Locke; members: Member[]; pending: { id: number; nick: string; kind: "invite" | "request" }[]; role: "owner" | "member" | "visitor"; myRequest: string | null; canDelete: boolean };
+export type Detail = { locke: Locke; members: Member[]; pending: { id: number; nick: string; kind: "invite" | "request" }[]; role: "owner" | "member" | "visitor"; myRequest: string | null; canDelete: boolean;
+  votes: { userId: number; vote: boolean }[] };
 type Events = { events: LockeEvent[]; total: number; max: number };
 
 const TABS = [
@@ -60,7 +62,9 @@ function LockePage({ id, me }: { id: number; me: Me }) {
         <div className="row"><h1>{locke.name}</h1><LockeStatus locke={locke} /></div>
         <p className="muted">
           Creado por {locke.owner}.{" "}
-          {locke.status === "open" ? "Todavía no ha empezado: las muertes cuentan desde que el creador lo inicie." : `En curso desde ${new Date(locke.startedAt!).toLocaleString("es")}.`}
+          {locke.status === "open" ? "Todavía no ha empezado: las muertes cuentan desde que el creador lo inicie."
+            : locke.status === "finished" ? `Finalizado el ${new Date(locke.finishedAt!).toLocaleString("es")}.`
+            : `En curso desde ${new Date(locke.startedAt!).toLocaleString("es")}.`}
         </p>
       </section>
 
@@ -90,6 +94,8 @@ function LockePage({ id, me }: { id: number; me: Me }) {
 function MemberArea({ detail, act, reload, meId }: { detail: Detail; act: (a: string, e?: Record<string, unknown>, c?: string) => Promise<void>; reload: () => void; meId: number }) {
   const { locke, members, pending, role } = detail;
   const owner = role === "owner";
+  // Terminado: todo queda en solo lectura.
+  const manage = owner && locke.status === "closed";
   const [tab, setTab] = useState<Tab>(() => {
     const hash = window.location.hash.slice(1);
     return TABS.some((t) => t.id === hash) ? (hash as Tab) : "foro";
@@ -143,14 +149,16 @@ function MemberArea({ detail, act, reload, meId }: { detail: Detail; act: (a: st
         <span className="tabs-side">{mode !== "live" && <button className="link" onClick={loadAll}>Actualizar</button>}<LivePill mode={mode} /></span>
       </div>
 
+      <Finish detail={detail} meId={meId} act={act} />
+
       {tab === "foro" && (
         <Forum lockeId={locke.id} members={members} teams={teams} events={events?.events ?? null} total={events?.total ?? 0} fresh={fresh}
           onOlder={(older) => setEvents((list) => list && { ...list, events: [...older, ...list.events] })} />
       )}
-      {tab === "clasificacion" && <Ranking data={standings} owner={owner} act={settingsAct} />}
-      {tab === "jugadores" && <Players meId={meId} members={members} teams={teams} standings={standings} owner={owner} act={settingsAct} />}
-      {tab === "gimnasios" && <Gyms data={standings} owner={owner} act={settingsAct} />}
-      {tab === "torneos" && <Tournaments data={standings} owner={owner} act={settingsAct} />}
+      {tab === "clasificacion" && <Ranking data={standings} owner={manage} act={settingsAct} />}
+      {tab === "jugadores" && <Players meId={meId} members={members} teams={teams} standings={standings} owner={manage} act={settingsAct} />}
+      {tab === "gimnasios" && <Gyms data={standings} owner={manage} act={settingsAct} />}
+      {tab === "torneos" && <Tournaments data={standings} owner={manage} act={settingsAct} />}
       {tab === "configuracion" && (
         <Settings locke={locke} members={members} pending={pending} owner={owner} canDelete={detail.canDelete} total={events?.total ?? 0} maxEvents={events?.max ?? 5000} act={settingsAct} />
       )}

@@ -1,4 +1,5 @@
-import { championUnlocked, checkCharacter, currentUser, fail, json, readBody, updateCharacter } from "@/lib/auth";
+import { champions, checkCharacter, claimChampion, currentUser, fail, json, readBody, updateCharacter } from "@/lib/auth";
+import { isChampion } from "@/lib/character";
 import { sql } from "@/lib/db";
 
 export async function GET(request: Request) {
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
        WHERE e.user_id = $1 ORDER BY e.id DESC LIMIT 15`,
       [user.id],
     ),
-    championUnlocked(user.id),
+    champions(user.id),
   ]);
   return json({ user, deaths: deaths.total, device: { linked: device.devices > 0, lastSeen: device.last_seen }, activity, champion });
 }
@@ -24,7 +25,14 @@ export async function PATCH(request: Request) {
   const user = await currentUser(request);
   if (!user) return fail("Sin sesión.", 401);
   const body = await readBody(request);
-  const problem = checkCharacter(body?.trainer, body?.color, await championUnlocked(user.id));
+  const mine = await champions(user.id);
+  const trainer = body?.trainer;
+  // claim: el jugador estrena aquí una de sus versiones campeón ganadas.
+  if (typeof trainer === "string" && isChampion(trainer) && !mine.owned.includes(trainer) && body?.claim === true) {
+    if (!(await claimChampion(user.id, trainer))) return fail("No te quedan versiones campeón por elegir: gana otro Nuzlocke.");
+    mine.owned.push(trainer);
+  }
+  const problem = checkCharacter(trainer, body?.color, mine.owned);
   if (problem) return fail(problem);
   return json({ user: await updateCharacter(user.id, body!.trainer as string, body!.color as string) });
 }

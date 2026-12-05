@@ -17,6 +17,7 @@ export default function Home() {
 }
 
 export function LockeStatus({ locke }: { locke: Locke }) {
+  if (locke.status === "finished") return <span className="pill done">🏆 Finalizado</span>;
   return locke.status === "closed"
     ? <span className="pill on">En curso</span>
     : <span className="pill">Abierto · {locke.members}/{locke.maxPlayers}</span>;
@@ -79,7 +80,7 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
             {!editing && <button className="link" onClick={() => setEditing(true)}>Editar personaje</button>}
           </div>
         </div>
-        {editing && <CharacterSetup user={me.user} champion={me.champion} onDone={() => { setEditing(false); reload(); }} onCancel={() => setEditing(false)} />}
+        {editing && <CharacterSetup user={me.user} champions={me.champion} onDone={() => { setEditing(false); reload(); }} onCancel={() => setEditing(false)} />}
         <div className="stats">
           <div className="stat">
             <b>{me.deaths}</b><span>muertes registradas</span>

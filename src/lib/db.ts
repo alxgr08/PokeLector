@@ -158,10 +158,29 @@ const SCHEMA = [
   // Versiones campeón: se desbloquean para siempre al ganar un torneo, aunque luego se borre el Nuzlocke.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS champion BOOLEAN NOT NULL DEFAULT FALSE`,
   `UPDATE users SET champion = TRUE WHERE NOT champion AND id IN (SELECT user_id FROM locke_places WHERE place = 1)`,
+  // Final del Nuzlocke por votación y premio: una versión campeón a elegir por cada Nuzlocke ganado.
+  `ALTER TABLE lockes ADD COLUMN IF NOT EXISTS finish_requested_at TIMESTAMPTZ`,
+  `ALTER TABLE lockes ADD COLUMN IF NOT EXISTS finished_at TIMESTAMPTZ`,
+  `ALTER TABLE lockes ADD COLUMN IF NOT EXISTS winners JSONB NOT NULL DEFAULT '[]'`,
+  `CREATE TABLE IF NOT EXISTS locke_finish_votes (
+    locke_id INT NOT NULL REFERENCES lockes(id) ON DELETE CASCADE,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    vote BOOLEAN NOT NULL,
+    PRIMARY KEY (locke_id, user_id)
+  )`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS champion_credits INT NOT NULL DEFAULT 0`,
+  `CREATE TABLE IF NOT EXISTS user_champions (
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    trainer TEXT NOT NULL,
+    at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, trainer)
+  )`,
+  // Quien ya lleva una versión campeón la conserva.
+  `INSERT INTO user_champions (user_id, trainer) SELECT id, trainer FROM users WHERE trainer LIKE '%-champion' ON CONFLICT DO NOTHING`,
   `CREATE UNIQUE INDEX IF NOT EXISTS locke_awards_once ON locke_awards (locke_id, user_id, code) WHERE kind = 'achievement'`,
 ];
 // Súbelo al cambiar SCHEMA: así cada arranque en frío hace una sola consulta en vez de todo el esquema.
-const SCHEMA_VERSION = 13;
+const SCHEMA_VERSION = 14;
 
 const cache = globalThis as unknown as { cuadraloqueDb?: Promise<Query> | null };
 

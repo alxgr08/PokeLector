@@ -13,7 +13,7 @@ export type LockeEvent = {
   data: {
     nickname?: string | null; speciesName?: string | null; species?: number; level?: number; kicked?: boolean;
     lives?: number; mode?: string; seats?: { seat: number; nick: string }[]; milestone?: string; clean?: boolean; auto?: boolean;
-    tournament?: number; winner?: string; name?: string; points?: number; penalty?: boolean; note?: string | null;
+    tournament?: number; winner?: string; name?: string; points?: number; penalty?: boolean; note?: string | null; winners?: string[];
   };
 };
 export type Member = { id: number; nick: string; trainer: string | null; color: string | null; deaths: number; romName: string | null };
@@ -40,6 +40,10 @@ export function eventText(e: LockeEvent): string {
     case "award": return e.data.penalty ? `${who} recibió una sanción: ${e.data.name} (${e.data.points})${e.data.note ? ` · ${e.data.note}` : ""}` : `${who} consiguió el logro «${e.data.name}» (+${e.data.points})`;
     case "revive": return `El creador revivió a ${monName(e.data)} de ${who}: recupera una vida`;
     case "life": return `El creador devolvió una vida a ${who}`;
+    case "finish_request": return `${who} propone finalizar el Nuzlocke: todos tienen que votar`;
+    case "finish_cancel": return `${who} canceló la votación para finalizar`;
+    case "finish_rejected": return `${who} votó que no: el Nuzlocke sigue`;
+    case "finish": return `🏆 ¡Nuzlocke finalizado! ${(e.data.winners ?? []).join(" y ")} ${(e.data.winners?.length ?? 0) > 1 ? "ganan" : "gana"} con ${e.data.points} puntos`;
     default: return who;
   }
 }

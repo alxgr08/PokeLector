@@ -428,3 +428,12 @@ button.tick:hover { border-color: var(--accent); color: var(--accent); }
   .people-list { max-height: 420px; }
   .activity li { flex-direction: column; gap: 2px; }
 }
+
+/* Final del Nuzlocke */
+.pill.done { color: var(--accent); border-color: rgba(247, 200, 40, .35); }
+.finish { border-color: rgba(247, 200, 40, .35); }
+.finish h2 { margin: 0; }
+.finish .winners { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
+.votes { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 12px 0 0; }
+.votes li { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line-soft); color: var(--muted); }
+.votes li.yes { color: var(--ok); border-color: rgba(126, 226, 168, .35); }

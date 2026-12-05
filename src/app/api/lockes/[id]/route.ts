@@ -1,6 +1,7 @@
 import { currentUser, fail, json, readBody, type User } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { addEvent, clearEvents } from "@/lib/events";
+import { finishAction, finishVotes } from "@/lib/finish";
 import { draw, leagueAction } from "@/lib/league";
 import { addMember, checkRules, getLocke, isMember, summary, type LockeRow } from "@/lib/lockes";
 
@@ -28,7 +29,8 @@ export async function GET(request: Request, ctx: RouteContext<"/api/lockes/[id]"
     ? await sql(`SELECT u.id, u.nick, r.kind FROM locke_requests r JOIN users u ON u.id = r.user_id WHERE r.locke_id = $1 ORDER BY r.created_at`, [locke.id])
     : [];
   const [mine] = await sql<{ kind: string }>("SELECT kind FROM locke_requests WHERE locke_id = $1 AND user_id = $2", [locke.id, user.id]);
-  return json({ locke: summary(locke), members, pending, role: owner ? "owner" : member ? "member" : "visitor", myRequest: mine?.kind ?? null, canDelete: owner || user.isAdmin });
+  const votes = locke.finish_requested_at ? await finishVotes(locke.id) : [];
+  return json({ locke: summary(locke), members, pending, votes, role: owner ? "owner" : member ? "member" : "visitor", myRequest: mine?.kind ?? null, canDelete: owner || user.isAdmin });
 }
 
 function int(value: unknown) {
@@ -112,6 +114,12 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       }
       return null;
     }
+    case "finish_request":
+    case "finish_cancel":
+    case "finish_vote": {
+      if (!member) return "No eres miembro de este Nuzlocke.";
+      return finishAction(locke, user.id, owner, body.action, body.yes);
+    }
     case "clear_events": {
       if (!owner) return "Solo el creador puede vaciar el historial.";
       await clearEvents(locke.id);
@@ -125,6 +133,7 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
     }
     default: {
       if (!owner) return "Solo el creador administra el Nuzlocke.";
+      if (locke.status === "finished") return "El Nuzlocke ya terminó: los resultados quedan fijos.";
       if (locke.status !== "closed") return "Primero empieza el Nuzlocke.";
       const result = await leagueAction(locke, user.id, String(body.action), body);
       return result === undefined ? "Acción desconocida." : result;

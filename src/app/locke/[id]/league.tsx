@@ -17,7 +17,7 @@ export type Player = {
   cemetery: { id: number; nickname: string; speciesName: string | null; species: number; level: number; at: string; revoked: boolean; repeat: boolean }[];
 };
 export type Standings = {
-  rules: { lives: number; mode: "serio" | "flexible"; started: boolean };
+  rules: { lives: number; mode: "serio" | "flexible"; started: boolean; finished: boolean; winners: number[] };
   players: Player[];
   matches: { tournament: number; match: string; winner_id: number; loser_id: number }[];
   places: { tournament: number; user_id: number; place: number }[];
@@ -50,7 +50,7 @@ export function Ranking({ data, owner, act }: { data: Standings | null; owner: b
   return (
     <>
       <section className="card">
-        <div className="row"><h2>Clasificación</h2><span className="pill">{data.rules.lives} vidas · modo {data.rules.mode}</span></div>
+        <div className="row"><h2>Clasificación</h2><span className="pill">{data.rules.finished ? "Final · " : ""}{data.rules.lives} vidas · modo {data.rules.mode}</span></div>
         <div className="table-wrap">
           <table className="standings">
             <thead>
@@ -60,7 +60,7 @@ export function Ranking({ data, owner, act }: { data: Standings | null; owner: b
               {data.players.map((p) => (
                 <tr key={p.id} style={tint(p.color)} className={p.status !== "activo" ? "out" : ""}>
                   <td className="pos">{p.position ?? "—"}</td>
-                  <td><span className="who"><TrainerCard nick="" trainer={p.trainer} color={p.color} size="xs" /><b className="tinted">{p.nick}</b>{p.seat && <small className="muted">J{p.seat}</small>}</span></td>
+                  <td><span className="who"><TrainerCard nick="" trainer={p.trainer} color={p.color} size="xs" /><b className="tinted">{data.rules.winners.includes(p.id) && "🏆 "}{p.nick}</b>{p.seat && <small className="muted">J{p.seat}</small>}</span></td>
                   <td><Lives player={p} /></td>
                   <td>{p.medals}/8</td>
                   <td>{p.deaths}</td>
