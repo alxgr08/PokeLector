@@ -114,6 +114,7 @@ const SCHEMA = [
   `ALTER TABLE lockes ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'serio'`,
   `ALTER TABLE locke_members ADD COLUMN IF NOT EXISTS seat INT`,
   `ALTER TABLE locke_members ADD COLUMN IF NOT EXISTS badges INT NOT NULL DEFAULT 0`,
+  `ALTER TABLE locke_teams ADD COLUMN IF NOT EXISTS badges INT`,
   `ALTER TABLE locke_members ADD COLUMN IF NOT EXISTS lives_bonus INT NOT NULL DEFAULT 0`,
   // revoked: revivido en modo flexible. repeat: el Pokémon ya estaba muerto, no cuenta otra vez.
   `ALTER TABLE deaths ADD COLUMN IF NOT EXISTS revoked BOOLEAN NOT NULL DEFAULT FALSE`,

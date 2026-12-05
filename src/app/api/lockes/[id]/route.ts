@@ -1,5 +1,6 @@
 import { currentUser, fail, json, readBody, type User } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { applySavedBadges } from "@/lib/badges";
 import { addEvent, clearEvents } from "@/lib/events";
 import { finishAction, finishVotes } from "@/lib/finish";
 import { draw, leagueAction } from "@/lib/league";
@@ -111,6 +112,7 @@ async function act(user: User, locke: LockeRow, body: Record<string, unknown>): 
       if (started.length) {
         await addEvent(locke.id, user.id, "start", { lives: locke.lives, mode: locke.mode });
         await draw(locke.id, user.id);
+        await applySavedBadges(locke.id);
       }
       return null;
     }
