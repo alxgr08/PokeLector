@@ -183,7 +183,7 @@ const SCHEMA = [
   `CREATE UNIQUE INDEX IF NOT EXISTS locke_awards_once ON locke_awards (locke_id, user_id, code) WHERE kind = 'achievement'`,
 ];
 // Súbelo al cambiar SCHEMA: así cada arranque en frío hace una sola consulta en vez de todo el esquema.
-const SCHEMA_VERSION = 14;
+const SCHEMA_VERSION = 15;
 
 const cache = globalThis as unknown as { cuadraloqueDb?: Promise<Query> | null };
 
