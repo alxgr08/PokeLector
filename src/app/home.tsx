@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import { ago, api, firstLoad, prefetch, type Locke, type Me } from "./api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ago, api, type Locke, type Me } from "./api";
 import { CharacterSetup, TrainerCard, tint } from "./character";
 import { eventText } from "./locke/[id]/forum";
 import { People } from "./people";
 import Shell from "./shell";
+import { createRefresh } from "./refresh";
 
 type Lists = { mine: Locke[]; invitations: Locke[]; open: (Locke & { requested: boolean })[] };
 
 export default function Home() {
-  useEffect(() => prefetch("/api/lockes"), []);
-  return <Shell wide>{(me, reload) => <Profile me={me} reload={reload} />}</Shell>;
+  return <Shell wide>{(me, reload) => <Profile key={me.user.id} me={me} reload={reload} />}</Shell>;
 }
 
 export function LockeStatus({ locke }: { locke: Locke }) {
@@ -31,13 +31,14 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
   const [creating, setCreating] = useState(false);
   const owned = lists?.mine.filter((l) => l.owner === me.user.nick).length ?? 0;
   const limitReached = !me.user.isAdmin && owned >= 2;
-  const load = useCallback(() => api<Lists>("/api/lockes").then(setLists).catch((e: Error) => setError(e.message)), []);
-  useEffect(() => { firstLoad<Lists>("/api/lockes").then(setLists).catch((e: Error) => setError(e.message)); }, []);
+  const refresh = useMemo(() => createRefresh(), []);
+  const load = useCallback((invalidate = false) => refresh(() => api<Lists>("/api/lockes").then(setLists).catch((e: Error) => setError(e.message)), invalidate), [refresh]);
+  useEffect(() => { load(); }, [load]);
 
   async function act(id: number, action: string) {
     setError("");
     await api(`/api/lockes/${id}`, { method: "POST", body: JSON.stringify({ action }) }).catch((e: Error) => setError(e.message));
-    load();
+    void load(true);
   }
 
   async function resetDeaths() {
@@ -70,7 +71,7 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
 
   return (
     <div className="home-grid">
-      <People me={me.user.nick} lockes={lists?.mine ?? []} onInvited={load} />
+      <People me={me.user.nick} lockes={lists?.mine ?? []} onInvited={() => { void load(true); }} />
       <div className="home-main">
       <section className="hero profile" style={tint(me.user.color)}>
         <div className="profile-head">

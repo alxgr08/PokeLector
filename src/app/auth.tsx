@@ -1,11 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { api } from "./api";
 import { CharacterPicker, initialCharacter } from "./character";
+import { TabList, TabPanel } from "./ui";
 
 export default function Auth({ onDone }: { onDone: () => void }) {
+  const tabsId = useId();
   // La primera vez en este navegador se abre directamente «Crear cuenta».
   const [mode, setMode] = useState<"login" | "register">(() => (localStorage.getItem("cq_known") ? "login" : "register"));
   const [error, setError] = useState("");
@@ -31,10 +33,9 @@ export default function Auth({ onDone }: { onDone: () => void }) {
       <Image className="auth-logo" src="/faro.png" alt="" width={120} height={120} unoptimized priority />
       <h1>Creador de Nuzlocke <span className="accent">Pokémon</span></h1>
       <p className="muted">{mode === "login" ? "Entra con tu nick o crea uno nuevo. Es la misma cuenta que usas en PokeLector." : "Crea tu personaje: elige tu entrenador, tu nick, tu contraseña y tu color."}</p>
-      <div className="tabs">
-        <button className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Entrar</button>
-        <button className={mode === "register" ? "active" : ""} onClick={() => setMode("register")}>Crear cuenta</button>
-      </div>
+      <TabList<"login" | "register"> id={tabsId} label="Acceso a PokeLector" value={mode} onChange={setMode}
+        items={[{ id: "login", label: "Entrar" }, { id: "register", label: "Crear cuenta" }]} />
+      <TabPanel id={tabsId} value={mode}>
       <form action={submit}>
         {mode === "register" && <CharacterPicker nick={nick} value={character} onChange={setCharacter} />}
         <label>Nick<input name="nick" required minLength={3} maxLength={16} pattern="[A-Za-z0-9_]+" autoComplete="username" value={nick} onChange={(e) => setNick(e.target.value)} /></label>
@@ -42,6 +43,7 @@ export default function Auth({ onDone }: { onDone: () => void }) {
         {error && <p className="error">{error}</p>}
         <button className="primary" disabled={busy}>{mode === "login" ? "Entrar" : "Crear cuenta"}</button>
       </form>
+      </TabPanel>
     </section>
   );
 }

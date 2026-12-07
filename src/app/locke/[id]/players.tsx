@@ -4,6 +4,9 @@ import { useState } from "react";
 import { currentParty, partySource, type Team } from "../../api";
 import { TrainerCard, tint } from "../../character";
 import { Party } from "../../party";
+import { PokemonDetails } from "../../pokemon-details";
+import { PokemonTools } from "../../pokemon-tools";
+import { selectPokemon, type PokemonSelection } from "../../pokemon";
 import { playing, type Member } from "./forum";
 import { Cemetery, type Standings } from "./league";
 
@@ -13,6 +16,7 @@ export function Players({ meId, members, teams, standings, owner, act }: {
   act: (action: string, extra?: Record<string, unknown>, confirmText?: string) => Promise<void>;
 }) {
   const [selected, setSelected] = useState<number | null>(members.some((m) => m.id === meId) ? meId : members[0]?.id ?? null);
+  const [pokemon, setPokemon] = useState<PokemonSelection | null>(null);
   const member = members.find((m) => m.id === selected);
   const team = teams?.find((t) => t.id === selected);
   const started = standings?.rules.started ?? false;
@@ -40,7 +44,7 @@ export function Players({ meId, members, teams, standings, owner, act }: {
           </div>
           {!teams ? <p className="muted">Cargando…</p> : team && (team.live || team.party) ? (
             <>
-              <Party party={currentParty(team)} />
+              <Party party={currentParty(team)} onSelect={(mon) => setPokemon(selectPokemon(team, mon))} />
               <p className="muted small-text">{partySource(team)}</p>
             </>
           ) : <p className="muted">Aún sin equipo: tiene que abrir PokeLector y elegir este Nuzlocke.</p>}
@@ -48,6 +52,9 @@ export function Players({ meId, members, teams, standings, owner, act }: {
           {started && player && standings && <Cemetery player={player} mode={standings.rules.mode} owner={owner} act={act} />}
         </section>
       )}
+      {teams && <PokemonTools team={member ? team : undefined} teams={teams.filter((entry) => members.some((m) => m.id === entry.id))} />}
+      {pokemon && <PokemonDetails selection={pokemon} team={members.some((m) => m.id === pokemon.ownerId) ? teams?.find((t) => t.id === pokemon.ownerId) : undefined}
+        onClose={() => setPokemon(null)} />}
     </>
   );
 }

@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { COLORS, TRAINERS, championsFor, colorHex, genderOf, isChampion, isTrainer, trainerName, trainerSrc, type ColorKey, type Gender } from "@/lib/character";
 import { api, type User } from "./api";
+import { TabList, TabPanel } from "./ui";
 
 export type Character = { trainer: string; color: ColorKey };
 
@@ -41,6 +42,7 @@ export function CharacterPicker({ nick, value, onChange, champions = NONE }: {
   nick: string; value: Character; onChange: (value: Character) => void; champions?: Champions;
 }) {
   const canClaim = champions.available > 0;
+  const tabsId = useId();
   const [tab, setTab] = useState<Tab>(isChampion(value.trainer) ? "campeon" : genderOf(value.trainer));
   const options = tab === "campeon" ? [...championsFor("hombre"), ...championsFor("mujer")] : TRAINERS[tab];
   return (
@@ -49,14 +51,11 @@ export function CharacterPicker({ nick, value, onChange, champions = NONE }: {
         <small>{trainerName(value.trainer)}</small>
       </TrainerCard>
       <div className="picker-options">
-        <div className="tabs">
-          {(["hombre", "mujer"] as const).map((g) => (
-            <button key={g} type="button" className={tab === g ? "active" : ""} onClick={() => setTab(g)}>{g === "hombre" ? "Hombre" : "Mujer"}</button>
-          ))}
-          <button type="button" className={tab === "campeon" ? "active" : ""} onClick={() => setTab("campeon")}>
-            {canClaim || champions.owned.length ? "★ Campeón" : "🔒 Campeón"}
-          </button>
-        </div>
+        <TabList<Tab> id={tabsId} label="Categoría de entrenador" value={tab} onChange={setTab} items={[
+          { id: "hombre", label: "Hombre" }, { id: "mujer", label: "Mujer" },
+          { id: "campeon", label: canClaim || champions.owned.length ? "★ Campeón" : "🔒 Campeón" },
+        ]} />
+        <TabPanel id={tabsId} value={tab}>
         {tab === "campeon" && (
           <p className="muted small-text picker-note">
             {canClaim
@@ -86,6 +85,7 @@ export function CharacterPicker({ nick, value, onChange, champions = NONE }: {
               className={value.color === c ? "chosen" : ""} style={{ background: COLORS[c] }} onClick={() => onChange({ ...value, color: c })} />
           ))}
         </div>
+        </TabPanel>
       </div>
     </div>
   );

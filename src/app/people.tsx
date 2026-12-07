@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, ago, type Locke } from "./api";
 import { TrainerCard, tint } from "./character";
+import { createRefresh, pollVisible } from "./refresh";
+import { StateMessage } from "./ui";
 
 type Player = { id: number; nick: string; trainer: string | null; color: string | null; seenAt: string | null; online: boolean; inGame: boolean };
 
 // Menú lateral: todos los jugadores registrados, primero los que están en línea, para invitarlos.
 export function People({ me, lockes, onInvited }: { me: string; lockes: Locke[]; onInvited: () => void }) {
   const [players, setPlayers] = useState<Player[] | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [filter, setFilter] = useState("");
   const [target, setTarget] = useState<number | "">("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -16,12 +19,18 @@ export function People({ me, lockes, onInvited }: { me: string; lockes: Locke[];
   const invitable = lockes.filter((l) => l.owner === me && l.status === "open" && l.members < l.maxPlayers);
   const chosen = invitable.find((l) => l.id === target) ?? invitable[0];
 
-  const load = useCallback(() => api<{ players: Player[] }>("/api/players").then((d) => setPlayers(d.players)).catch(() => undefined), []);
-  useEffect(() => {
-    load();
-    const timer = setInterval(() => { if (document.visibilityState === "visible") load(); }, 30_000);
-    return () => clearInterval(timer);
-  }, [load]);
+  const refresh = useMemo(() => createRefresh(), []);
+  const load = useCallback(() => refresh(async () => {
+    try {
+      const data = await api<{ players: Player[] }>("/api/players");
+      setPlayers(data.players);
+      setLoadError("");
+    } catch (error) {
+      setLoadError(error instanceof TypeError ? "No se pudo conectar. Reintenta cuando tengas conexión." : (error as Error).message);
+      throw error;
+    }
+  }), [refresh]);
+  useEffect(() => pollVisible(load, 30_000), [load]);
 
   async function invite(nick: string) {
     if (!chosen) return;
@@ -61,7 +70,8 @@ export function People({ me, lockes, onInvited }: { me: string; lockes: Locke[];
       {message && <p className={message.ok ? "ok-text small-text" : "error small-text"}>{message.text}</p>}
 
       <input className="people-filter" placeholder="Buscar jugador" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Buscar jugador" />
-      {!players ? <p className="muted">Cargando…</p> : others.length === 0 ? <p className="muted small-text">No hay más jugadores{filter ? " con ese nick" : " todavía"}.</p> : (
+      {loadError && <StateMessage state="error" onRetry={() => { void load().catch(() => undefined); }}>{loadError}</StateMessage>}
+      {!players ? (!loadError && <StateMessage state="loading">Cargando…</StateMessage>) : others.length === 0 ? <StateMessage state="empty">No hay más jugadores{filter ? " con ese nick" : " todavía"}.</StateMessage> : (
         <ul className="people-list">
           {others.map((p) => (
             <li key={p.id} style={tint(p.color)}>

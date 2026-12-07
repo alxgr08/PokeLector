@@ -5,6 +5,7 @@ import { DEATH_POINTS, GYMS, LEAGUE, PENALTIES, TOURNAMENTS, milestoneLabel, pla
 import { monName } from "../../api";
 import { TrainerCard, tint } from "../../character";
 import { Sprite } from "../../party";
+import { ScrollRegion } from "../../ui";
 
 export type Player = {
   id: number; nick: string; trainer: string | null; color: string | null; seat: number | null;
@@ -51,7 +52,7 @@ export function Ranking({ data, owner, act }: { data: Standings | null; owner: b
     <>
       <section className="card">
         <div className="row"><h2>Clasificación</h2><span className="pill">{data.rules.finished ? "Final · " : ""}{data.rules.lives} vidas · modo {data.rules.mode}</span></div>
-        <div className="table-wrap">
+        <ScrollRegion label="Tabla de clasificación">
           <table className="standings">
             <thead>
               <tr><th>#</th><th>Jugador</th><th>Vidas</th><th title="Medallas">Med.</th><th title="Muertes">✝</th><th>Progresión</th><th>PvP</th><th>Logros</th><th>Sanc. y muertes</th><th>Total</th><th>Estado</th></tr>
@@ -74,13 +75,13 @@ export function Ranking({ data, owner, act }: { data: Standings | null; owner: b
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
         <p className="muted small-text">Total = progresión + PvP + logros + sanciones (cada muerte resta 1). Si un jugador se queda sin vidas queda eliminado.</p>
       </section>
 
       <section className="card">
         <h2>Logros</h2>
-        <div className="table-wrap">
+        <ScrollRegion label="Tabla de logros por jugador">
           <table className="standings grid-table">
             <thead><tr><th>Logro</th>{data.players.map((p) => <th key={p.id} style={tint(p.color)}><span className="tinted">{p.nick}</span></th>)}</tr></thead>
             <tbody>
@@ -103,7 +104,7 @@ export function Ranking({ data, owner, act }: { data: Standings | null; owner: b
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       </section>
 
       <Sanctions data={data} owner={owner} act={act} />
@@ -168,7 +169,7 @@ export function Gyms({ data, owner, act }: { data: Standings | null; owner: bool
       </div>
       <p className="muted small-text">Las medallas se detectan solas cuando el jugador guarda la partida con PokeLector abierto. El Alto Mando y el campeón los marca el creador.
         Gimnasio +3 (+1 sin muertes) · Alto Mando +2 · Campeón +5 · Liga sin muertes +3.</p>
-      <div className="table-wrap">
+      <ScrollRegion label="Gimnasios y Liga por jugador">
         <table className="standings grid-table">
           <thead><tr><th>Hito</th>{data.players.map((p) => <th key={p.id} style={tint(p.color)}><span className="tinted">{p.nick}</span><br /><small className="muted">{p.medals}/8</small></th>)}</tr></thead>
           <tbody>
@@ -191,7 +192,7 @@ export function Gyms({ data, owner, act }: { data: Standings | null; owner: bool
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       <p className="muted small-text">✓ vencido · ✦ sin muertes. Pasa el ratón por encima para ver si fue automático o a mano.</p>
     </section>
   );

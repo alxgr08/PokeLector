@@ -53,6 +53,17 @@ export function currentParty(t: Team): Mon[] {
   return (liveIsNewer(t) ? t.live : null) ?? t.party ?? [];
 }
 
+// Metadatos de la misma instantánea elegida por currentParty; guardado y recepción son fechas distintas.
+export function partyObservation(t: Team) {
+  const source = liveIsNewer(t) ? "live" : "save";
+  return {
+    source,
+    observedAt: source === "live" ? t.liveAt : t.savedAt,
+    receivedAt: source === "save" ? t.uploadedAt : null,
+    closedAt: source === "live" ? t.liveClosedAt : null,
+  };
+}
+
 // De dónde sale el equipo que se muestra y cuándo se detectó.
 export function partySource(t: Team): string | null {
   if (liveIsNewer(t)) return t.liveClosedAt
@@ -63,18 +74,7 @@ export function partySource(t: Team): string | null {
 
 // Aplica un aviso "team" del canal en vivo a la lista de equipos.
 export function applyLive(list: Team[] | null, update: { userId: number; live: Mon[]; liveAt?: string; liveClosedAt?: string | null }): Team[] | null {
-  return list?.map((t) => (t.id === update.userId
+  return list?.map((t) => (t.id === update.userId && (!t.liveAt || !update.liveAt || new Date(update.liveAt) >= new Date(t.liveAt))
     ? { ...t, live: update.live, liveAt: update.liveAt ?? new Date().toISOString(), liveClosedAt: update.liveClosedAt ?? null }
     : t)) ?? null;
-}
-
-// Petición adelantada: se lanza a la vez que la de sesión para no encadenar dos viajes al servidor.
-const early = new Map<string, Promise<unknown>>();
-export function prefetch(path: string) {
-  if (!early.has(path)) early.set(path, api(path).catch(() => null));
-}
-export function firstLoad<T>(path: string): Promise<T> {
-  const ready = early.get(path) as Promise<T | null> | undefined;
-  early.delete(path);
-  return ready ? ready.then((value) => value ?? api<T>(path)) : api<T>(path);
 }

@@ -58,10 +58,13 @@ const time = (iso: string) => new Date(iso).toLocaleString("es", { day: "2-digit
 
 export function Forum({ lockeId, members, teams, events, total, onOlder, fresh }: {
   lockeId: number; members: Member[]; teams: Team[] | null; events: LockeEvent[] | null; total: number;
-  onOlder: (older: LockeEvent[]) => void; fresh: number | null;
+  onOlder: (older: LockeEvent[], before: number) => void; fresh: number | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
   const pinned = useRef(true);
   const lastId = events?.at(-1)?.id;
 
@@ -79,15 +82,24 @@ export function Forum({ lockeId, members, teams, events, total, onOlder, fresh }
   }, []);
 
   async function older() {
-    if (!events?.length) return;
+    if (!events?.length || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
+    setError("");
     const el = box.current;
     const height = el?.scrollHeight ?? 0;
+    const top = el?.scrollTop ?? 0;
+    const before = events[0].id;
     try {
-      const page = await api<{ events: LockeEvent[] }>(`/api/lockes/${lockeId}/events?before=${events[0].id}`);
-      onOlder(page.events);
-      requestAnimationFrame(() => { if (el) el.scrollTop = el.scrollHeight - height; });
+      const page = await api<{ events: LockeEvent[] }>(`/api/lockes/${lockeId}/events?before=${before}`, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      onOlder(page.events, before);
+      requestAnimationFrame(() => { if (el?.isConnected) el.scrollTop = top + el.scrollHeight - height; });
+    } catch (e) {
+      if (!controller.signal.aborted) setError((e as Error).message);
     } finally {
+      request.current = null;
       setLoading(false);
     }
   }
@@ -110,6 +122,7 @@ export function Forum({ lockeId, members, teams, events, total, onOlder, fresh }
 
       <section className="card forum">
         <div className="row"><h2>Foro del Nuzlocke</h2><small className="muted">{total} eventos</small></div>
+        {error && <p className="error" role="alert">{error}</p>}
         <div className="chat" ref={box}>
           {events && events.length < total && (
             <button className="link older" onClick={older} disabled={loading}>{loading ? "Cargando…" : "Ver eventos anteriores"}</button>
