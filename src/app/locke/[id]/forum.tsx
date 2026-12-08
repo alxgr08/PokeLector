@@ -1,12 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { trainerSrc } from "@/lib/character";
 import { milestoneLabel, roman } from "@/lib/quadra";
 import { api, currentParty, type Team } from "../../api";
 import { TrainerCard, tint } from "../../character";
 import { Sprite } from "../../party";
+import { EVENT_LABELS, filterEvents } from "../../forum-filters";
 
 export type LockeEvent = {
   id: number; kind: string; at: string; userId: number | null; nick: string | null; trainer: string | null; color: string | null;
@@ -63,10 +64,17 @@ export function Forum({ lockeId, members, teams, events, total, onOlder, fresh }
   const box = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [participant, setParticipant] = useState("all");
+  const [kind, setKind] = useState("all");
+  const [query, setQuery] = useState("");
+  const shown = useMemo(() => filterEvents(events ?? [], { participant, kind, query }, eventText), [events, participant, kind, query]);
+  const participants = new Map(members.map((member) => [String(member.id), member.nick]));
+  events?.forEach((event) => { if (event.userId !== null && !participants.has(String(event.userId))) participants.set(String(event.userId), event.nick ?? `Jugador ${event.userId}`); });
+  const kinds = [...new Set([...(events?.map((event) => event.kind) ?? []), ...(kind === "all" ? [] : [kind])])];
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   const pinned = useRef(true);
-  const lastId = events?.at(-1)?.id;
+  const lastId = shown.at(-1)?.id;
 
   // Baja al último mensaje si el usuario ya estaba abajo, como en un chat.
   useLayoutEffect(() => {
@@ -122,14 +130,28 @@ export function Forum({ lockeId, members, teams, events, total, onOlder, fresh }
 
       <section className="card forum">
         <div className="row"><h2>Foro del Nuzlocke</h2><small className="muted">{total} eventos</small></div>
+        <div className="event-filters">
+          <label>Participante<select value={participant} onChange={(event) => setParticipant(event.target.value)}>
+            <option value="all">Todos los participantes</option><option value="system">Sin participante</option>
+            {!['all', 'system'].includes(participant) && !participants.has(participant) && <option value={participant}>Participante no disponible</option>}
+            {[...participants].map(([id, nick]) => <option key={id} value={id}>{nick}</option>)}
+          </select></label>
+          <label>Tipo de evento<select value={kind} onChange={(event) => setKind(event.target.value)}>
+            <option value="all">Todos los tipos</option>
+            {kinds.map((value) => <option key={value} value={value}>{EVENT_LABELS[value] ?? `Otro: ${value}`}</option>)}
+          </select></label>
+          <label>Buscar en eventos<input type="search" value={query} maxLength={80} onChange={(event) => setQuery(event.target.value)} placeholder="Texto del evento" /></label>
+        </div>
+        <div className="row"><p className="muted small-text" role="status">{shown.length} de {events?.length ?? 0} eventos cargados. Los filtros no buscan en todo el historial.</p>
+          {(participant !== "all" || kind !== "all" || query) && <button type="button" className="link" onClick={() => { setParticipant("all"); setKind("all"); setQuery(""); }}>Limpiar filtros</button>}</div>
         {error && <p className="error" role="alert">{error}</p>}
-        <div className="chat" ref={box}>
+        <div className="chat" ref={box} role="region" aria-label="Historial de eventos" tabIndex={0}>
           {events && events.length < total && (
             <button className="link older" onClick={older} disabled={loading}>{loading ? "Cargando…" : "Ver eventos anteriores"}</button>
           )}
           {!events ? <p className="muted">Cargando…</p> : events.length === 0 ? (
             <p className="muted empty">Aún no ha pasado nada. Cuando alguien abra PokeLector y entre al juego aparecerá aquí.</p>
-          ) : events.map((e) => {
+          ) : !shown.length ? <p className="muted empty">No hay eventos cargados que coincidan con los filtros.</p> : shown.map((e) => {
             const src = trainerSrc(e.trainer);
             return (
               <div key={e.id} className={`msg ${e.kind} ${e.id === fresh ? "fresh" : ""}`} style={tint(e.color)}>

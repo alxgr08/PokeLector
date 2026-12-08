@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const capturePreview = process.argv.includes("--captures");
-const origin = new URL(process.env.POKELECTOR_TEST_URL ?? (capturePreview ? "http://127.0.0.1:3101" : "http://127.0.0.1:3100"));
+const socialPreview = process.argv.includes("--profiles");
+const origin = new URL(process.env.POKELECTOR_TEST_URL ?? (capturePreview || socialPreview ? "http://127.0.0.1:3101" : "http://127.0.0.1:3100"));
 assert(["127.0.0.1", "localhost"].includes(origin.hostname), "Usar únicamente servidor local de prueba");
 const baseline = process.argv.includes("--baseline");
 const output = resolve(".data/responsive-audit");
@@ -30,18 +31,43 @@ let playersFailure = false;
 let offlinePlayers = false;
 let teamsFailure = false;
 let apiRequests = 0;
-function fixture(path, method) {
+let groupActionRequests = 0;
+let groupActionFailure = false;
+let groupsFailure = false;
+let communityGroups = [];
+let forumHistory = [];
+let eventPageRequests = [];
+function fixture(path, method, postData, search) {
   if (path === "/api/me") return scenario === "registro" || scenario === "acceso"
     ? { status: 401, body: { error: "Sin sesión de prueba" } }
     : { body: { user: users[0], deaths: 0, device: { linked: false, lastSeen: null }, activity: [], champion: { owned: [], available: 0 } } };
   if (path === "/api/players" && method === "POST") return { body: { ok: true } };
   if (path === "/api/players") return playersFailure ? { status: 503, body: { error: "Jugadores no disponibles. Prueba de reintento." } }
     : { body: { players: scenario === "vacio" ? [] : users.map((user) => ({ ...user, online: true, inGame: false, seenAt: now })) } };
-  if (path === "/api/lockes") return { body: { mine: [locke], invitations: [{ ...locke, id: 8 }], open: [{ ...locke, id: 9, status: "open", members: 2, requested: false }] } };
+  if (path === "/api/lockes") return groupsFailure ? { status: 503, body: { error: "Grupos no disponibles. Prueba de reintento." } }
+    : { body: { mine: [locke], invitations: [{ ...locke, id: 8 }], open: scenario === "comunidad" ? communityGroups : [{ ...locke, id: 9, status: "open", members: 2, requested: false }] } };
+  if (/^\/api\/lockes\/\d+$/.test(path) && method === "POST") {
+    const { action } = JSON.parse(postData ?? "{}");
+    if (action === "request" || action === "decline") {
+      groupActionRequests++;
+      if (groupActionFailure) return { status: 503, body: { error: "Solicitud no disponible. Prueba de error." } };
+      const group = communityGroups.find((group) => path === `/api/lockes/${group.id}`);
+      if (group) group.requested = action === "request";
+    }
+    return { body: { ok: true } };
+  }
   if (path === "/api/lockes/7") return { body: { locke, members, pending: [], role: "owner", myRequest: null, canDelete: true, votes: [] } };
   if (path.endsWith("/teams")) return teamsFailure ? { status: 503, body: { error: "Equipo no disponible. Prueba de reintento." } } : { body: { teams } };
   if (path.endsWith("/standings")) return { body: standings };
-  if (path.endsWith("/events")) return { body: { events: users.map((user) => ({ ...user, id: user.id, userId: user.id, kind: "game_join", at: now, data: {} })), total: 4, max: 5000 } };
+  if (path.endsWith("/events")) {
+    if (scenario === "eventos") {
+      const before = Number(search.get('before'));
+      eventPageRequests.push(before);
+      const rows = before ? forumHistory.filter(event=>event.id<before) : forumHistory;
+      return { body: { events: search.get('all')==='1' ? rows : rows.slice(-50), total: forumHistory.length, max:5000 } };
+    }
+    return { body: { events: users.map((user) => ({ ...user, id: user.id, userId: user.id, kind: "game_join", at: now, data: {} })), total: 4, max: 5000 } };
+  }
   if (path === "/api/realtime") return { body: { enabled: false } };
   return { status: 404, body: { error: "API sin fixture de prueba" } };
 }
@@ -79,7 +105,7 @@ try {
       const { requestId, request } = message.params;
       const url = new URL(request.url);
       if (url.origin === origin.origin && url.pathname.startsWith("/api/")) apiRequests++;
-      const response = fixture(url.pathname, request.method);
+      const response = fixture(url.pathname, request.method, request.postData, url.searchParams);
       const respond = () => url.origin !== origin.origin || (offlinePlayers && url.pathname === "/api/players" && request.method === "GET")
         ? send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" }, message.sessionId)
         : url.pathname.startsWith("/api/")
@@ -126,7 +152,44 @@ try {
   await command("Runtime.enable");
   await command("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
   const results = [];
-  if (capturePreview) {
+  if (socialPreview) {
+    for (const width of [320,360,390,768,1024,1440]) {
+      await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+      await navigate('/dev/perfiles');
+      await waitFor("Boolean(document.querySelector('.social-draft input'))");
+      await waitFor("Object.keys(document.querySelector('.social-draft input')).some(key=>key.startsWith('__reactProps'))");
+      await evaluate("document.querySelector('.social-draft input').focus()");
+      await command('Input.insertText',{text:'contacto_ficticio'});
+      await evaluate("document.querySelector('.social-draft textarea').focus()");
+      await command('Input.insertText',{text:'Biografía ficticia <img src=x>'});
+      assert(await evaluate("!document.querySelector('.social-profile').textContent.includes('contacto_ficticio') && !document.querySelector('.social-profile button')"));
+      await evaluate("document.querySelectorAll('.social-draft input[type=checkbox]')[0].click()");
+      await waitFor("document.querySelector('.social-profile').textContent.includes('No verificado')");
+      assert(await evaluate("document.querySelector('.social-profile').textContent.includes('contacto_ficticio') && !document.querySelector('.social-profile img')"));
+      await evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.copiedUsername=value}}})");
+      await evaluate("document.querySelector('.social-profile button').click()");
+      await waitFor("document.querySelector('.social-profile').textContent.includes('Usuario copiado.')");
+      assert(await evaluate("window.copiedUsername==='contacto_ficticio'"));
+      await evaluate("navigator.clipboard.writeText=async()=>{throw Error('Prueba de permiso denegado')};document.querySelector('.social-profile button').click()");
+      await waitFor("document.querySelector('.social-profile').textContent.includes('No se pudo copiar')");
+      await evaluate("document.querySelectorAll('.social-draft input[type=checkbox]')[1].click()");
+      await waitFor("document.querySelector('.social-profile').textContent.includes('Buscando grupo')");
+      await evaluate("document.querySelectorAll('.social-draft input[type=checkbox]')[0].click()");
+      assert(await evaluate("!document.querySelector('.social-profile').textContent.includes('contacto_ficticio') && !document.querySelector('.social-profile button')"));
+      for (const [state,text] of [['unlinked','Cuenta no vinculada'],['linked','Cuenta vinculada'],['error','No se pudo comprobar'],['unavailable','todavía no están disponibles']]) {
+        await evaluate(`(()=>{const el=document.querySelector('.hero select');el.value=${JSON.stringify(state)};el.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+        await waitFor(`document.querySelector('main').textContent.includes(${JSON.stringify(text)})`);
+      }
+      await navigate('/dev/perfiles');
+      await waitFor("Boolean(document.querySelector('.social-draft input'))");
+      assert(await evaluate("document.querySelector('.social-draft input').value==='' && document.querySelector('.social-draft textarea').value===''"),'El borrador no debe persistirse');
+      const layout=await evaluate('({viewport:document.documentElement.clientWidth,page:document.documentElement.scrollWidth})');
+      results.push({scenario:'perfiles',width,...layout});
+      if(width===320 || width===1440){const shot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});writeFileSync(resolve(output,`profiles-${width}.png`),Buffer.from(shot.data,'base64'));}
+      console.log(`Perfil/Discord ${width}px: privacidad visual, manual sin verificación, estados OAuth de prueba, copiar/error y borrador sin persistencia correctos`);
+    }
+    assert.equal(apiRequests,0,'El prototipo de perfiles no debe consultar APIs');
+  } else if (capturePreview) {
     const select = async (selector, value) => {
       await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}))})()`);
     };
@@ -217,6 +280,14 @@ try {
       }
       console.log(`${name} ${width}px: página ${layout.page}px / disponible ${layout.viewport}px${layout.page > layout.viewport + 1 ? " DESBORDA" : ""}`);
       if (!baseline) {
+        if (name === "inicio") {
+          const beforeSocial = apiRequests;
+          await evaluate("document.querySelector('.social-details summary').click()");
+          await waitFor("document.querySelector('.social-details').open");
+          assert(await evaluate("document.querySelector('.social-details').textContent.includes('todavía no están disponibles') && !document.querySelector('.social-details input')"));
+          assert.equal(apiRequests, beforeSocial, 'Abrir perfil social no debe consultar APIs');
+          await evaluate("document.querySelector('.social-details summary').click()");
+        }
         assert(await evaluate(`[...document.querySelectorAll('button')].filter(el=>el.getBoundingClientRect().width>0).every(el=>{const r=el.getBoundingClientRect();return r.width>=43.9 && r.height>=43.9})`), `Área táctil menor de 44 px: ${name}/${width}`);
         if (name === "inicio" && width <= 860) {
           await command("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -378,6 +449,115 @@ try {
     await waitFor("Boolean(document.querySelector('.team textarea'))");
     assert(await evaluate("!document.querySelector('.party-mon') && document.querySelector('.team textarea').value==='Texto de prueba de exportación\\n' && [...document.querySelectorAll('.team button')].some(button=>button.textContent.includes('Copiar para Showdown'))"), "Se alteró la vista/exportación existente");
     console.log("Ficha: seis anchos, teclado/Escape/foco, datos ausentes, cero API al abrir, actualización, reordenamiento, salida y cambio de guardado correctos");
+    // Comunidad: APIs y grupos sintéticos, sin acceder al backend real.
+    scenario = "comunidad";
+    const groupSelect = async (index, value) => {
+      await evaluate(`(()=>{const el=document.querySelectorAll('.community-filters select')[${index}];el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+    };
+    const groupButton = (id) => `.community-groups button[aria-label$="Grupo ficticio ${id}"]`;
+    for (const width of [320, 360, 390, 768, 1024, 1440]) {
+      communityGroups = Array.from({length:13}, (_,index)=>({...locke,id:index+20,name:`Grupo ficticio ${index+20}`,owner:`Creador ficticio ${index}`,status:'open',members:1,maxPlayers:index%2?4:2,mode:index%3?'serio':'flexible',requested:false}));
+      communityGroups[2].members = communityGroups[2].maxPlayers;
+      await command('Emulation.setDeviceMetricsOverride', {width,height:900,deviceScaleFactor:1,mobile:false});
+      await navigate('/');
+      await waitFor("document.querySelector('.community-groups')?.textContent.includes('13 grupos')");
+      assert(await evaluate("document.querySelectorAll('.community-groups .lockes > li').length===6"));
+      const requestsBeforeFilters = apiRequests;
+      await groupSelect(0,'4');
+      await groupSelect(1,'flexible');
+      await waitFor("document.querySelector('.community-groups').textContent.includes('2 grupos')");
+      assert.equal(apiRequests,requestsBeforeFilters,'Filtrar no debe consultar APIs');
+      await groupSelect(0,'1');
+      await waitFor("document.querySelector('.community-groups').textContent.includes('No hay grupos que coincidan')");
+      await evaluate("[...document.querySelectorAll('.community-groups button')].find(el=>el.textContent==='Limpiar filtros').click()");
+      await waitFor("document.querySelector('.community-groups').textContent.includes('13 grupos')");
+      await evaluate("[...document.querySelectorAll('.community-pagination button')].find(el=>el.textContent==='Siguiente').focus()");
+      await key('Enter');
+      await waitFor("document.querySelector('.community-groups').textContent.includes('Página 2 de 3')");
+      assert(await evaluate("document.querySelector('.community-groups .lockes').textContent.includes('Grupo ficticio 26')"));
+      await evaluate("[...document.querySelectorAll('.community-pagination button')].find(el=>el.textContent==='Siguiente').click()");
+      await waitFor("document.querySelector('.community-groups').textContent.includes('Página 3 de 3')");
+      assert(await evaluate("document.querySelectorAll('.community-groups .lockes > li').length===1"));
+      assert.equal(apiRequests,requestsBeforeFilters,'Paginar no debe consultar APIs');
+      await groupSelect(0,'2');
+      await waitFor("document.querySelector('.community-groups').textContent.includes('Página 1 de 2')");
+      assert(await evaluate(`document.querySelector(${JSON.stringify(groupButton(22))}).disabled`),'Grupo completo debe impedir solicitar');
+      const actionsBefore = groupActionRequests;
+      await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(groupButton(20))});el.click();el.click()})()`);
+      await waitFor(`document.querySelector(${JSON.stringify(groupButton(20))})?.textContent.includes('Solicitud enviada') && !document.querySelector(${JSON.stringify(groupButton(20))}).disabled`);
+      assert.equal(groupActionRequests,actionsBefore+1,'No duplicar solicitudes');
+      await evaluate(`document.querySelector(${JSON.stringify(groupButton(20))}).click()`);
+      await waitFor(`document.querySelector(${JSON.stringify(groupButton(20))})?.textContent==='Pedir unirme' && !document.querySelector(${JSON.stringify(groupButton(20))}).disabled`);
+      groupActionFailure = true;
+      await evaluate(`document.querySelector(${JSON.stringify(groupButton(20))}).click()`);
+      await waitFor("document.querySelector('.home-main').textContent.includes('Solicitud no disponible')");
+      await waitFor(`!document.querySelector(${JSON.stringify(groupButton(20))}).disabled`);
+      assert(await evaluate(`document.querySelector(${JSON.stringify(groupButton(20))}).textContent==='Pedir unirme'`),'Un error no debe simular solicitud enviada');
+      groupActionFailure = false;
+      await evaluate(`document.querySelector(${JSON.stringify(groupButton(20))}).click()`);
+      await waitFor(`document.querySelector(${JSON.stringify(groupButton(20))})?.textContent.includes('Solicitud enviada') && !document.querySelector(${JSON.stringify(groupButton(20))}).disabled`);
+      const layout = await evaluate('({viewport:document.documentElement.clientWidth,page:document.documentElement.scrollWidth})');
+      results.push({scenario:'comunidad',width,...layout});
+      assert(await evaluate("document.querySelector('.community-groups').textContent.includes('El foro general todavía no está disponible')"));
+      if(width===320 || width===1440){
+        await evaluate("document.querySelector('.community-groups').scrollIntoView({block:'start'})");
+        const shot=await command('Page.captureScreenshot',{format:'png'});
+        writeFileSync(resolve(output,`community-${width}.png`),Buffer.from(shot.data,'base64'));
+      }
+      communityGroups=[];
+      await navigate('/');
+      await waitFor("document.querySelector('.community-groups')?.textContent.includes('No hay Nuzlockes abiertos disponibles')");
+      groupsFailure=true;
+      await navigate('/');
+      await waitFor("document.querySelector('.community-groups')?.textContent.includes('Grupos no disponibles')");
+      groupsFailure=false;
+      await evaluate("document.querySelector('.community-groups .state-message button').click()");
+      await waitFor("document.querySelector('.community-groups').textContent.includes('No hay Nuzlockes abiertos disponibles')");
+      console.log(`Comunidad ${width}px: filtros/paginación, teclado, solicitar/cancelar, duplicados, completo, vacío, error y reintento correctos`);
+    }
+    scenario = 'eventos';
+    for (const width of [320,360,390,768,1024,1440]) {
+      forumHistory=Array.from({length:90},(_,index)=>({...users[index%4],id:index+1,userId:index%4+1,at:now,kind:index%2?'game_join':'death',data:{nickname:`Muestra ${index+1}`,level:5,speciesName:null,species:0}}));
+      eventPageRequests=[];
+      await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+      await navigate('/locke/7#foro');
+      await waitFor("document.querySelectorAll('.msg').length===50");
+      const filterSelect = async(index,value)=>evaluate(`(()=>{const el=document.querySelectorAll('.event-filters select')[${index}];el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+      const beforeFilters=apiRequests;
+      await filterSelect(0,'2');
+      await filterSelect(1,'death');
+      await waitFor("document.querySelector('.chat').textContent.includes('No hay eventos cargados que coincidan')");
+      assert.equal(apiRequests,beforeFilters,'Filtrar eventos no debe consultar APIs');
+      await evaluate("document.querySelector('.chat .older').click()");
+      await waitFor("document.querySelector('.forum [role=status]').textContent.includes('0 de 90 eventos cargados')");
+      assert(eventPageRequests.includes(41),'El cursor debe proceder de los eventos sin filtrar');
+      await evaluate("[...document.querySelectorAll('.forum button')].find(el=>el.textContent==='Limpiar filtros').click()");
+      await waitFor("document.querySelectorAll('.msg').length===90");
+      await evaluate("document.querySelector('.event-filters input').focus()");
+      await command('Input.insertText',{text:'MUESTRA 1'});
+      await waitFor("document.querySelectorAll('.msg').length===6");
+      assert(await evaluate("[...document.querySelectorAll('.msg')].every(el=>el.classList.contains('death'))"));
+      await evaluate("[...document.querySelectorAll('.forum button')].find(el=>el.textContent==='Limpiar filtros').click()");
+      await waitFor("document.querySelectorAll('.msg').length===90");
+      await evaluate("(()=>{const el=document.querySelector('.chat');el.scrollTop=150;el.dispatchEvent(new Event('scroll'))})()");
+      const top=await evaluate("document.querySelector('.chat').scrollTop");
+      forumHistory.push({...forumHistory[0],id:91,data:{...forumHistory[0].data,nickname:'Nuevo evento ficticio'}});
+      await evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+      await waitFor("document.querySelectorAll('.msg').length===91");
+      assert(await evaluate(`Math.abs(document.querySelector('.chat').scrollTop-${top})<=1`),'Un evento nuevo no debe desplazar la lectura antigua');
+      await filterSelect(0,'1');
+      await waitFor("document.querySelectorAll('.msg').length===24");
+      await evaluate("(()=>{const el=document.querySelector('.chat');el.scrollTop=el.scrollHeight;el.dispatchEvent(new Event('scroll'))})()");
+      const bottom=await evaluate("document.querySelector('.chat').scrollTop");
+      forumHistory.push({...forumHistory[1],id:92});
+      await evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+      await waitFor("document.querySelector('.forum [role=status]').textContent.includes('24 de 92 eventos cargados')");
+      assert(await evaluate(`Math.abs(document.querySelector('.chat').scrollTop-${bottom})<=1`),'Un evento excluido no debe mover el scroll');
+      const layout=await evaluate('({viewport:document.documentElement.clientWidth,page:document.documentElement.scrollWidth})');
+      results.push({scenario:'eventos',width,...layout});
+      if(width===320 || width===1440){await evaluate("window.scrollTo(0,Math.max(0,document.querySelector('.forum').getBoundingClientRect().top+scrollY-100))");const shot=await command('Page.captureScreenshot',{format:'png'});writeFileSync(resolve(output,`events-${width}.png`),Buffer.from(shot.data,'base64'));}
+      console.log(`Eventos ${width}px: filtros sin API, carga anterior con cursor original, historial conservado y scroll estable ante eventos nuevos/excluidos correctos`);
+    }
     // Equivalente de layout de 1440 px con escala 200%; no sustituye zoom manual en un dispositivo real.
     await command("Emulation.setDeviceMetricsOverride", { width: 720, height: 450, deviceScaleFactor: 2, mobile: false });
     scenario = "inicio";
@@ -387,7 +567,7 @@ try {
     console.log("Teclado, touch emulado, áreas de 44 px, tablas, vacío, error/offline con reintento y reduced-motion: correctos");
   }
   }
-  writeFileSync(resolve(output, `${capturePreview ? "captures" : baseline ? "before" : "after"}.json`), JSON.stringify({ browser: version.product, results, errors, interactionChecksCompleted: !baseline }, null, 2));
+  writeFileSync(resolve(output, `${socialPreview ? "profiles" : capturePreview ? "captures" : baseline ? "before" : "after"}.json`), JSON.stringify({ browser: version.product, results, errors, interactionChecksCompleted: !baseline }, null, 2));
   assert.equal(errors.length, 0, errors.join("\n"));
   if (!baseline) assert(results.every((result) => result.page <= result.viewport + 1), "Desbordamiento global: revisar .data/responsive-audit/after.json");
   await send("Browser.close");

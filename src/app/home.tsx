@@ -9,6 +9,8 @@ import { eventText } from "./locke/[id]/forum";
 import { People } from "./people";
 import Shell from "./shell";
 import { createRefresh } from "./refresh";
+import { CommunityGroups } from "./community-groups";
+import { SocialProfile } from "./social-profile";
 
 type Lists = { mine: Locke[]; invitations: Locke[]; open: (Locke & { requested: boolean })[] };
 
@@ -38,7 +40,7 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
   async function act(id: number, action: string) {
     setError("");
     await api(`/api/lockes/${id}`, { method: "POST", body: JSON.stringify({ action }) }).catch((e: Error) => setError(e.message));
-    void load(true);
+    await load(true);
   }
 
   async function resetDeaths() {
@@ -82,6 +84,7 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
           </div>
         </div>
         {editing && <CharacterSetup user={me.user} champions={me.champion} onDone={() => { setEditing(false); reload(); }} onCancel={() => setEditing(false)} />}
+        <details className="social-details"><summary>Perfil social y Discord</summary><SocialProfile profile={null} /></details>
         <div className="stats">
           <div className="stat">
             <b>{me.deaths}</b><span>muertes registradas</span>
@@ -172,21 +175,8 @@ function Profile({ me, reload }: { me: Me; reload: () => void }) {
         <p className="muted small-text">El nombre debe ser único. <b>Serio</b>: el Pokémon que muere se acaba y la vida se pierde. <b>Flexible</b>: el creador puede revivir un Pokémon o devolver una vida.</p>
       </section>
 
-      {lists && lists.open.length > 0 && (
-        <section className="card">
-          <h2>Nuzlockes abiertos</h2>
-          <ul className="lockes">
-            {lists.open.map((l) => (
-              <li key={l.id}>
-                <div><b>{l.name}</b><small className="muted">de {l.owner} · {l.members}/{l.maxPlayers} jugadores</small></div>
-                {l.requested
-                  ? <button className="link" onClick={() => act(l.id, "decline")}>Solicitud enviada · cancelar</button>
-                  : <button className="primary small" disabled={l.members >= l.maxPlayers} onClick={() => act(l.id, "request")}>Pedir unirme</button>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <CommunityGroups groups={lists?.open ?? null} error={!lists ? error : ""}
+        onRetry={() => { setError(""); void load(true); }} onAction={act} />
       </div>
     </div>
   );

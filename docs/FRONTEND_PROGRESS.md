@@ -1,8 +1,28 @@
 # Progreso frontend de PokeLector
 
+## Auditoría final — Fase 11 (2026-12-08)
+
+Se revisó el árbol local `testing`, base `9dd4867`, incluidos los cambios de entregas anteriores que todavía estaban en el árbol de trabajo. Al faltar `FRONTEND_ROADMAP.md`, se usó la sección 11 del adjunto autorizado. Esta auditoría solo actualiza el registro.
+
+- **Verificación técnica.** Lint, TypeScript, build y `git diff --check` correctos. `node --test tests/frontend-runtime.test.mjs` pasó **47/47**, incluidos casos de temporizadores, reconexión, reconciliación, deduplicación de eventos y fallback sin Ably con transportes simulados. La deduplicación de muertes del lector es una comprobación aparte.
+- **Navegador.** `node tests/responsive-browser.mjs` pasó **72/72 escenarios** con Chrome headless, 320–1440 px, sin desbordamiento global ni excepciones. Usó el build local con APIs interceptadas y cubrió navegación, acceso y personaje, ficha, comparador, comunidad, foro, scroll, Showdown y recuperación ante fallos simulados. El informe está en `.data/responsive-audit/after.json`.
+- **Integración HTTP.** Con `next start` en loopback y un directorio PGlite nuevo y aislado, se verificaron registro de cuatro usuarios de prueba, cierre de sesión y posterior 401, login, edición de personaje, creación de Locke, solicitud, invitaciones, ingreso, acceso a equipos y clasificación y transición `open` → `closed` → `finished` por votación. Se comprobó el rol visitante, el 403 al pedir el historial como visitante y el evento de finalización en la exportación para un miembro. Inicio y exportación respondieron 200. Ambos prototipos de desarrollo devolvieron 404. Se detuvo el servidor de auditoría.
+- **Rendimiento pendiente.** El registro carece de un baseline comparable de Lighthouse, Network y Performance. El recorrido responsive y las pruebas de temporizadores aportan evidencia funcional. Quedan por medir antes y después con la misma sesión de cuatro participantes y 24 Pokémon, incluyendo consumo de memoria, peticiones y actividad prolongada.
+- **Validación pendiente.** Lector Windows actual y antiguo, vinculación PC, equipos y muerte real con deduplicación, cambios de medallas/vidas/puntos, cementerio y torneo de extremo a extremo. También quedan Ably real, red intermitente real, Android/iOS físicos y lector de pantalla. Se mantienen los bloqueos de catálogo e historial persistente de capturas, datos ROM, reacciones, perfil/Discord y foro general.
+- **Estado.** Auditoría local aprobada para los escenarios ejecutados. La validación integral de release queda pendiente de las mediciones y flujos anteriores en un entorno de pruebas. El trabajo queda en local.
+
+## Footer e identidad visual — Fase 10 (2026-12-08)
+
+- Consultados AGENTS.md, este registro y la sección Fase 10 del adjunto autorizado, al seguir ausente FRONTEND_ROADMAP.md. Cambios anteriores preservados.
+- Footer reutilizable de servidor, incluido una sola vez en el layout raíz: nombre PokeLector, versión real de package.json y aviso de proyecto independiente de fans con atribución a los titulares de Pokémon. Sin JavaScript cliente, peticiones, dependencias ni cambios de marca/activos existentes.
+- Diseño discreto con tokens azul/dorado, ancho máximo y texto adaptable; en flujo normal, sin posición fija que cubra contenido. No se añadieron URLs, redes, soporte, changelog ni políticas inventadas.
+- Archivos de esta tarea: src/app/footer.tsx (nuevo), src/app/layout.tsx, src/app/globals.css y este registro.
+- Comprobaciones: lint, TypeScript y build correctos; navegador de producción local con APIs interceptadas: **72/72 escenarios sin desbordamiento y 0 excepciones**, incluidos seis anchos entre 320 y 1440 px. HTTP 200 con un único footer y versión 0.1.0, normalizando comentarios de separación del HTML React. git diff --check correcto. Servidor de comprobación detenido al finalizar.
+- Pendientes: redes de creadores, soporte y políticas necesitan contenido/URLs aprobados. El aviso no concede derechos ni sustituye revisión legal. Validación física Android/iOS y lector de pantalla pendiente. Sin modificaciones de backend, DB, autenticación ni avance a otras tareas.
+
 ## Estado y alcance
 
-- Fecha de auditoría y actualización: 2026-12-06 (America/Lima).
+- Fecha de auditoría: 2026-12-06; última actualización: 2026-12-08 (America/Lima).
 - Base: `8bb2321369e6756d35216a5206d9267ca82ae856`; árbol limpio antes de esta intervención.
 - Referencia contrastada: `PokeLector_Ruta_Critica_Frontend.md`, adjunto del usuario. El commit coincide con su base; sus contratos futuros son propuestas, no APIs implementadas.
 - **Fase 0: parcial.** Auditoría estática y documentación realizadas; baseline y acuerdos con backend pendientes.
@@ -12,6 +32,8 @@
 - **Fase 3: ficha individual funcional con los datos básicos disponibles y selección segura.** Datos avanzados e identidad persistente entre partidas pendientes de lector/backend.
 - **Fases 4–5: motor/presentación de tipos preparados y comparador básico funcional.** Producción indica cobertura incompleta; matriz ROM, tipos y estadísticas avanzadas reales siguen pendientes.
 - **Fase 6: registro de capturas preparado como prototipo aislado de desarrollo, solo lectura.** Sin integración ni persistencia en producción: bloqueadas por historial, identidad y catálogo ROM/backend ausentes. No se avanzó a otras tareas.
+- **Comunidad y foro (Fase 9): búsqueda de grupos sobre el contrato actual implementada.** Foro general y perfiles buscando grupo pendientes de persistencia, privacidad y moderación acordadas.
+- **Eventos, perfiles y Discord (Fases 7–8): filtros locales del foro funcionales; presentación social preparada en desarrollo.** Reacciones, guardado/visibilidad del perfil y OAuth Discord pendientes de contratos del backend. En producción el perfil social indica que todavía no está disponible.
 - Prioridad: estabilidad y ligereza, datos fiables, herramientas de análisis, funciones sociales.
 
 ## Contexto confirmado y mapa de archivos
@@ -379,3 +401,105 @@ Chrome headless local; fixtures identificados como ficticios. Informes ignorados
 - **Registro manual bloqueado:** requiere contrato de escritura y permisos explícitos para encuentros fallidos. No hay formulario de creación ni persistencia falsa; su implementación y cualquier cambio de backend requieren autorización independiente.
 - Pendientes validación con datos aprobados del lector/backend, accesibilidad con lector de pantalla y dispositivos Android/iOS físicos. Las pruebas verifican frontend y aislamiento del prototipo, no persistencia ni exactitud ROM.
 - Fase 6 permanece **parcial/bloqueada en integración**. No avanzar a funciones sociales ni a otras tareas.
+
+## Comunidad y foro — Fase 9 (2026-12-08)
+
+### Alcance y decisiones
+
+- Tarea autorizada expresamente: **Comunidad y foro**. Se consultaron AGENTS.md, este registro y únicamente la sección Fase 9 «Comunidad y búsqueda de compañeros» del adjunto previamente autorizado. `FRONTEND_ROADMAP.md` continúa ausente. No se implementaron reacciones, Discord, footer ni otras fases.
+- Primera entrega de esa sección: vista ligera en inicio, reutilizando el listado de Nuzlockes abiertos, estilos `card`/`lockes`, controles nativos, StateMessage y el flujo existente de solicitar/cancelar. Búsqueda de jugadores, invitaciones, creación y foro privado se conservan; no se creó otro canal SSE ni una consulta nueva de datos de comunidad.
+- Cada grupo muestra creador, capacidad/ocupación, plazas disponibles, modo Serio/Flexible y vidas del payload real. Filtros combinables por capacidad y modo, limpieza y páginas de seis filas. Al cambiar filtros se vuelve a la primera página; si desaparecen resultados se limita la página al rango válido. Estados de carga, error con reintento, lista vacía y filtro sin coincidencias explícitos.
+- Solicitudes/cancelaciones usan las acciones existentes `request`/`decline` y refrescan la lista desde servidor. Durante acción y refresco se deshabilitan los botones, con guardia inmediata para doble clic; no se simula éxito optimista. Grupos completos impiden nuevas solicitudes, pero permiten cancelar las ya enviadas. Los errores de acción se mantienen en el aviso compartido del inicio y permiten reintentar.
+- Se pasa **solo `lists.open` de `/api/lockes`**, sin mezclar los Nuzlockes propios o invitaciones en los grupos a descubrir ni consultar equipos/eventos privados. El contrato actual requiere sesión, excluye grupos de los que ya se es miembro e invitaciones pendientes y limita a **30 grupos abiertos**, ordenados por creación. No existe un campo nuevo público/privado ni se presenta el filtro visual como control de permisos.
+- Paginación y filtros **locales sobre esos 30 registros como máximo**: no envían parámetros no soportados ni descargan todos los Lockes. No garantizan búsqueda global. La lista de usuarios de People conserva su contrato y búsqueda actuales; no se añadió otra descarga ni se amplió su alcance.
+- El foro privado de eventos mantiene su autorización por membresía, historial, exportación y canal central. No se reutilizó `locke_events` como publicaciones públicas. La UI informa de que el foro general todavía no está disponible; no hay publicaciones, contactos ficticios ni persistencia de desarrollo en producción.
+
+### Archivos de esta tarea
+
+| Archivos | Cambio |
+| --- | --- |
+| `src/app/community.ts` (nuevo) | Selección de grupos abiertos, filtros y paginación visual puros; reutiliza Locke sin ampliar API. |
+| `src/app/community-groups.tsx` (nuevo) | Vista responsive, disponibilidad, estados, filtros, navegación y acciones existentes. |
+| `src/app/home.tsx` | Sustituye el listado abierto por el componente y espera el refresco para mantener bloqueada la acción pendiente. |
+| `src/app/globals.css` | Cuatro reglas acotadas: filtros en dos columnas/una en móvil y espaciado de navegación. |
+| `tests/frontend-runtime.test.mjs` | Cuatro pruebas nuevas de filtros, páginas, estados, grupos completos y escape HTML. |
+| `tests/responsive-browser.mjs` | Amplía las APIs interceptadas y verifica comunidad con datos sintéticos solo en pruebas. |
+| `docs/FRONTEND_PROGRESS.md` | Progreso, resultados y límites de integración. |
+
+### Comprobaciones realizadas
+
+| Comprobación | Resultado |
+| --- | --- |
+| `npm.cmd run lint` | Correcto, exit 0. |
+| `node node_modules/typescript/bin/tsc --noEmit` | Correcto, exit 0. |
+| `npm.cmd run build` | Correcto, exit 0, mismas rutas y dependencias. TypeScript también comprobado en build. |
+| `node --test tests/frontend-runtime.test.mjs` | **42/42 correctas**: 38 anteriores y 4 nuevas. |
+| `node tests/responsive-browser.mjs` con producción local | **66/66 combinaciones sin desbordamiento global**: 60 anteriores y comunidad a 320/360/390/768/1024/1440 px; 0 excepciones no capturadas. |
+| `git diff --check` | Correcto. Sin cambios en backend, DB, autenticación, reglas, manifiestos o lockfile. |
+
+Lógica/render: excluye en curso/finalizados, no muta origen, combina filtros y limita páginas, distingue carga/error/vacío, escapa texto sin HTML arbitrario y permite cancelar en un grupo completo. Navegador: datos de trece grupos ficticios, tres páginas, filtros sin API adicionales, navegación por teclado, solicitar/cancelar y recarga, un solo POST ante doble clic, bloqueo por capacidad, errores sin éxito falso y reintento tanto de acción como de carga. Se conservaron las comprobaciones anteriores de foro, ficha, comparador y responsive. Sin DB de producción ni registros reales.
+
+Chrome/158.0.8127.108 headless, producción local en puerto 3100. Informe `.data/responsive-audit/after.json`; inspección visual de `community-320.png` y `community-1440.png` en esa carpeta ignorada por git. Servidor de comprobación detenido al finalizar. No equivale a pruebas en Android/iOS físicos, lector de pantalla o servicios reales.
+
+### Bloqueos y pendientes
+
+- **Foro general bloqueado:** no existe contrato de publicaciones/categorías, persistencia, edición/borrado propios ni reportes. Acordar permisos, rate limits, moderación y sanitización con backend antes de habilitar escritura o contenidos comunitarios. Comentarios requieren aprobación; no construir chat privado/bot.
+- **Búsqueda global pendiente:** la API actual no ofrece filtros/cursor/total del catálogo de grupos ni búsqueda/paginación de usuarios. Acordarlos sin cambiar backend en esta entrega; el contador de grupos se refiere solo a los recibidos, no al total del servidor.
+- **Privacidad/perfiles pendientes:** estado voluntario buscando grupo, contacto autorizado, visibilidad pública/privada y sus permisos necesitan contrato y persistencia. No se deducen de presencia, modo de juego ni estado abierto/cerrado.
+- Primera entrega de comunidad utilizable con contratos actuales; aceptación del foro general y funciones globales permanece pendiente. Validar con entorno de pruebas aprobado y dispositivos reales. No avanzar automáticamente a otras tareas.
+
+## Eventos, perfiles y Discord — Fases 7–8 (2026-12-08)
+
+### Alcance y decisiones
+
+- Se consultaron AGENTS.md, este registro y únicamente las secciones Fases 7–8 del adjunto previamente autorizado: filtros/reacciones del foro y perfiles/Discord. `FRONTEND_ROADMAP.md` continúa ausente. Se preservaron los cambios pendientes de Comunidad y foro; no se amplió esa tarea.
+- Comprobado: el endpoint de eventos es de lectura e historial; no existen contratos de reacciones. `/api/me` solo permite modificar entrenador/color y reclamar desbloqueos: no hay bio, contacto/visibilidad, estado buscando grupo, OAuth ni configuración de webhook. No se añadieron campos supuestos a User/Me/Player o a los payloads HTTP/SSE.
+- Foro: filtros combinables por identidad del participante (incluye participantes históricos y eventos sin participante), tipo y texto de `eventText`, con limpieza. Búsqueda sin distinguir mayúsculas/tildes. Se conserva el orden recibido; no se transforma el historial ni el texto compartido con exportación.
+- La interfaz aclara que filtra **solo eventos cargados**, mostrando coincidencias/cargados y manteniendo el total del servidor aparte. Los tipos desconocidos continúan seleccionables. Un filtro sin coincidencias conserva «Ver eventos anteriores»; su cursor sigue siendo el primer evento **sin filtrar**, evitando omitir páginas. No se agregaron consultas por filtro ni una búsqueda global no soportada.
+- Scroll: el seguimiento del último evento depende del último **visible**, conservando el comportamiento de seguir novedades cuando ya se está abajo. Leer mensajes antiguos no desplaza al fondo al recibir otro; un evento excluido no mueve el scroll. Se conserva la restauración al cargar anteriores y el único canal central del Locke. Región de historial enfocable y controles etiquetados, en tres columnas desktop/apilados móvil.
+- Perfil: se conserva CharacterSetup, colores, entrenadores, premios y sesiones. Un desplegable «Perfil social y Discord» en inicio recibe `profile=null` e informa de su indisponibilidad. No se ofrece guardar campos no soportados ni se exponen contactos en People sin autorización del servidor.
+- `SocialProfileData` es un **modelo visual propuesto**, no un contrato HTTP: bio y búsqueda de grupo nullable; contacto no compartido o compartido; usuario manual siempre «No verificado» y estados OAuth vinculado/no vinculado/error explícitos. El componente debe recibir únicamente datos autorizados; ocultar en UI no constituye control de privacidad. No muestra/copiar contactos no compartidos ni usuarios de vínculos OAuth ausentes/fallidos. Texto renderizado con escape de React; sin HTML arbitrario.
+- Copiar usuario usa Clipboard con confirmación y alternativa de selección manual si falla el permiso. No se generan enlaces de OAuth, se verifica la existencia del usuario ni se guardan tokens/secretos en el cliente.
+- `/dev/perfiles` permite revisar un **borrador temporal de desarrollo** con bio corta, Discord opcional, contacto compartido/no compartido y búsqueda de grupo. Límites de 160/80 caracteres son propuestas visuales, no validaciones del backend. Escenarios de vinculación artificiales en fixtures de tests, importados desde servidor tras comprobar NODE_ENV. Banner de datos ficticios, sin botón Guardar, peticiones ni localStorage; recargar descarta el borrador. Producción responde 404 y no incluye los fixtures en bundles cliente.
+- No se implementaron reacciones ficticias ni nuevas persistencias. La configuración de avisos/webhooks requería aprobación y API protegida; no se construyó en esta entrega ni se hicieron envíos a Discord.
+
+### Archivos de esta tarea
+
+| Archivos | Cambio |
+| --- | --- |
+| `src/app/forum-filters.ts` (nuevo) | Filtros puros de los eventos existentes y etiquetas de tipos. |
+| `src/app/locke/[id]/forum.tsx` | Controles, resultados, región accesible y seguimiento del último evento visible; fuente/cursor originales conservados. |
+| `src/app/social-profile.tsx` (nuevo) | Presentación nullable de perfil/contacto y copia con manejo de error. |
+| `src/app/home.tsx` | Desplegable social sin datos ni API nuevos; conserva los cambios previos de comunidad. |
+| `src/app/dev/perfiles/page.tsx`, `preview.tsx` (nuevos) | Borrador y estados de prueba, disponibles solo en desarrollo. |
+| `tests/fixtures/social-profile.ts` (nuevo) | Perfiles/estados de vinculación artificiales, sin cuentas/tokens reales. |
+| `src/app/globals.css` | Reglas acotadas de filtros, desplegable/bio y borrador de desarrollo. |
+| `tests/frontend-runtime.test.mjs`, `tests/responsive-browser.mjs` | Cinco casos nuevos de lógica/render; historial/scroll y modo `--profiles` del navegador. |
+| `docs/FRONTEND_PROGRESS.md` | Decisiones, evidencia, bloqueos y límites de validación. |
+
+### Comprobaciones realizadas
+
+| Comprobación | Resultado |
+| --- | --- |
+| `npm.cmd run lint` | Correcto, exit 0. |
+| `node node_modules/typescript/bin/tsc --noEmit` | Correcto, exit 0. |
+| `npm.cmd run build` | Correcto, exit 0; incluye `/dev/perfiles` con bloqueo por entorno y sin dependencias nuevas. |
+| `node --test tests/frontend-runtime.test.mjs` | **47/47 correctas**: 42 anteriores y 5 nuevas. |
+| `node tests/responsive-browser.mjs` con producción local | **72/72 combinaciones sin desbordamiento**: 66 previas y eventos en seis anchos; 0 excepciones no capturadas. |
+| `node tests/responsive-browser.mjs --profiles` con desarrollo local | **6/6 anchos** sin desbordamiento; 0 APIs y 0 excepciones. |
+| Producción local `/dev/perfiles` | **HTTP 404**; fixture de cuenta vinculada ausente en HTML y bundles JavaScript cliente. |
+| `git diff --check` | Correcto; backend, DB, autenticación, reglas, manifiestos y lockfile sin cambios. |
+
+Lógica/render: IDs con alias repetidos, eventos de sistema, combinación de filtros, tildes/mayúsculas, referencias/orden de origen, tipos futuros y texto de exportación intacto; contacto no compartido omitido, manual sin verificación, estados sociales ausentes/fallidos y escape HTML.
+
+Chrome/158.0.8127.108 headless a 320/360/390/768/1024/1440 px. Eventos: página de 50 sobre 90, filtro sin resultados que carga anteriores con cursor 41 y recupera los 90 al limpiar; texto filtrado correcto, lectura a scroll 150 preservada al entrar el evento 91 y posición estable tras el 92 excluido. Se conservaron ficha, comparador, comunidad y comprobaciones previas. Abrir el desplegable social en producción no añade APIs ni formularios falsos.
+
+Prototipo: escritura del borrador, contacto inicialmente no compartido, alternar visibilidad/búsqueda, estados OAuth sintéticos y rechazo a HTML. Clipboard se sustituyó únicamente en test para comprobar éxito/error sin escribir el portapapeles real. Recargar borra cambios; no se probó OAuth real. Informes ignorados `.data/responsive-audit/after.json` y `profiles.json`; inspección visual de `events-{320,1440}.png` y `profiles-{320,1440}.png`. APIs interceptadas en localhost, sin DB de producción. Servidores de comprobación detenidos al finalizar.
+
+### Bloqueos y pendientes
+
+- **Reacciones:** acordar catálogo, API de lectura agrupada por página, escritura autenticada, unicidad evento/usuario/emoji, eliminación con evento y actualización SSE en el canal existente; permisos de finalizados. Sin ello no se acredita sincronización entre usuarios ni se habilitan controles optimistas/rollback de producción.
+- **Perfil real:** faltan lectura/escritura, validación, persistencia y privacidad de bio, Discord y búsqueda de grupo. El servidor debe excluir los campos no autorizados de HTTP/SSE y devolver solo los contactos permitidos a People. La visibilidad del prototipo no protege datos enviados por servidor.
+- **Discord:** OAuth, verificación, vinculación/desvinculación y errores pertenecen al responsable de autenticación/backend. No afirmar vínculo a partir de texto manual. Avisos por Locke, selección de acontecimientos y prueba de conexión requieren aprobación separada y endpoints protegidos; los webhooks y sus envíos quedan en servidor, sin devolver URLs secretas tras configurar.
+- **Búsqueda global:** filtros/paginación de eventos desde servidor pendientes; el frontend no consulta páginas adicionales automáticamente al filtrar. Conservar controles actuales hasta acordar ese contrato.
+- Pendientes lector de pantalla, Android/iOS físicos, Clipboard nativo, OAuth/reacciones y persistencia con un entorno de pruebas aprobado. No hay mediciones de rendimiento ni pruebas de servicios reales inventadas. Entrega **parcial por dependencias de backend**, sin avance a otras tareas.

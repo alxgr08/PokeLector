@@ -659,3 +659,116 @@ test("vista de capturas muestra falta de fuente y faltantes sin crear controles 
   for (const label of ["Fallecido", "Encuentro fallido (manual)", "Sin registro", "Estado no disponible", "Nivel de encuentro: No disponible", "Intercambio", "Regalo"]) assert(html.includes(label), label);
   assert(!html.includes("Guardar captura"));
 });
+
+const community = load("src/app/community.ts");
+const openGroups = Array.from({ length: 14 }, (_, index) => ({
+  id: index + 1, name: `Grupo ficticio ${index + 1}`, owner: "Creador de prueba", status: "open",
+  members: 1, maxPlayers: index % 2 ? 4 : 2, mode: index % 3 ? "serio" : "flexible", lives: 15, requested: false,
+}));
+
+test("comunidad pagina solo la lista abierta recibida sin mutarla ni incluir grupos en curso/finalizados", () => {
+  const source = [...openGroups, { ...openGroups[0], id: 20, status: "closed" }, { ...openGroups[0], id: 21, status: "finished" }];
+  const snapshot = JSON.stringify(source);
+  const result = community.groupPage(source, "all", "all", 2);
+  assert.equal(result.total, 14);
+  assert.equal(result.pages, 3);
+  assert.deepEqual(ids(result.groups), [7, 8, 9, 10, 11, 12]);
+  assert.equal(JSON.stringify(source), snapshot);
+});
+
+test("comunidad combina capacidad y modo y limita la página cuando cambian los datos", () => {
+  const expected = openGroups.filter((group) => group.maxPlayers === 4 && group.mode === "flexible");
+  assert.deepEqual(ids(community.groupPage(openGroups, "4", "flexible", 1).groups), ids(expected));
+  assert.equal(community.groupPage(openGroups.slice(0, 1), "all", "all", 3).current, 1);
+  const empty = community.groupPage(openGroups, "1", "all", 99);
+  assert.equal(empty.total, 0);
+  assert.equal(empty.current, 1);
+  assert.equal(community.groupPage(openGroups, "all", "all", NaN).current, 1);
+});
+
+test("comunidad distingue carga/error/vacío y no convierte el foro privado en publicaciones generales", () => {
+  const { CommunityGroups } = load("src/app/community-groups.tsx", { "./community": community, "./ui": load("src/app/ui.tsx") });
+  const render = (groups, error = "") => require("react-dom/server").renderToStaticMarkup(require("react").createElement(CommunityGroups, { groups, error, onRetry() {}, onAction: async () => {} }));
+  assert(render(null).includes("Cargando grupos"));
+  assert(render(null, "Error de prueba").includes('role="alert"'));
+  assert(render(null, "Error de prueba").includes("Reintentar"));
+  assert(render([]).includes("No hay Nuzlockes abiertos disponibles"));
+  assert(render([]).includes("El foro general todavía no está disponible"));
+  assert(!render([]).includes("Publicar"));
+});
+
+test("comunidad escapa texto de grupos y permite cancelar incluso una solicitud de grupo completo", () => {
+  const { CommunityGroups } = load("src/app/community-groups.tsx", { "./community": community, "./ui": load("src/app/ui.tsx") });
+  const groups = [
+    { ...openGroups[0], name: '<img src=x onerror="alert(1)">', members: 2 },
+    { ...openGroups[1], requested: true, members: 4 },
+  ];
+  const html = require("react-dom/server").renderToStaticMarkup(require("react").createElement(CommunityGroups, { groups, error: "", onRetry() {}, onAction: async () => {} }));
+  assert(!html.includes('<img src=x'));
+  assert(html.includes('&lt;img'));
+  assert(html.includes("Grupo completo"));
+  assert(html.includes('disabled=""'));
+  assert(/<button[^>]*aria-label="Cancelar solicitud[^>]*>Solicitud enviada/.test(html));
+  assert(html.includes("0 plazas disponibles"));
+});
+
+const eventFilters = load("src/app/forum-filters.ts");
+const actualForum = load("src/app/locke/[id]/forum.tsx", {
+  "@/lib/character": { trainerSrc: () => null }, "@/lib/quadra": { milestoneLabel: (value) => value, roman: String },
+  "../../api": {}, "../../character": {}, "../../party": {}, "../../forum-filters": eventFilters,
+});
+const eventSamples = [
+  { ...event(1), nick: "Alias repetido", kind: "game_join" },
+  { ...event(2), nick: "Alias repetido", userId: 2, kind: "death", data: { speciesName: "Muestra", level: 5 } },
+  { ...event(3), userId: null, nick: null, kind: "start", data: { lives: 15, mode: "serio" } },
+];
+
+test("eventos filtra por identidad y tipo sin cruzar alias ni convertir eventos de sistema en participantes", () => {
+  const filter = (participant, kind = "all") => eventFilters.filterEvents(eventSamples, { participant, kind, query: "" }, actualForum.eventText);
+  assert.deepEqual(ids(filter("1")), [1]);
+  assert.deepEqual(ids(filter("2", "death")), [2]);
+  assert.deepEqual(ids(filter("system")), [3]);
+  assert.deepEqual(ids(filter("1", "death")), []);
+});
+
+test("eventos busca texto existente ignorando mayúsculas/tildes y conserva orden, referencias e historial fuente", () => {
+  const before = JSON.stringify(eventSamples);
+  const filtered = eventFilters.filterEvents(eventSamples, { participant: "all", kind: "all", query: "  ENTRO  " }, actualForum.eventText);
+  assert.deepEqual(ids(filtered), [1]);
+  assert.equal(filtered[0], eventSamples[0]);
+  const all = eventFilters.filterEvents(eventSamples, { participant: "all", kind: "all", query: " " }, actualForum.eventText);
+  assert.deepEqual(ids(all), [1, 2, 3]);
+  assert.equal(JSON.stringify(eventSamples), before);
+});
+
+test("eventos desconocidos siguen filtrables y el texto compartido/exportado no se modifica", () => {
+  const future = { ...event(4), kind: "future_event" };
+  assert.equal(actualForum.eventText(future), "Prueba");
+  assert.deepEqual(ids(eventFilters.filterEvents([future], { participant: "all", kind: "future_event", query: "" }, actualForum.eventText)), [4]);
+  assert.equal(actualForum.eventText(eventSamples[1]), "Muestra de Alias repetido ha muerto · Nv 5");
+});
+
+const { SocialProfile } = load("src/app/social-profile.tsx", { "./ui": load("src/app/ui.tsx") });
+const renderSocial = (profile) => require("react-dom/server").renderToStaticMarkup(require("react").createElement(SocialProfile, { profile }));
+test("perfil social no muestra contactos no compartidos ni vinculación verificada para un usuario manual", () => {
+  const profile = { bio: null, lookingForGroup: null, discord: { visibility: "hidden", username: "dato_no_compartido" } };
+  const hidden = renderSocial(profile);
+  assert(!hidden.includes("dato_no_compartido"));
+  assert(!hidden.includes("Copiar usuario Discord"));
+  assert(hidden.includes("Contacto no compartido"));
+  const manual = renderSocial({ ...profile, discord: { visibility: "shared", username: "muestra_manual", source: "manual", status: "linked" } });
+  assert(manual.includes("No verificado"));
+  assert(!manual.includes("Cuenta vinculada"));
+});
+
+test("perfil social distingue fuente ausente, no vinculado, vinculado y error sin HTML arbitrario ni cuentas inferidas", () => {
+  const fixtures = load("tests/fixtures/social-profile.ts").socialProfiles;
+  assert(renderSocial(null).includes("todavía no están disponibles"));
+  assert(renderSocial(fixtures.unlinked).includes("Cuenta no vinculada"));
+  assert(renderSocial(fixtures.linked).includes("Cuenta vinculada"));
+  assert(renderSocial(fixtures.error).includes('role="alert"'));
+  assert(!renderSocial(fixtures.error).includes("Copiar usuario Discord"));
+  const escaped = renderSocial({ ...fixtures.linked, bio: "<script>alert(1)</script>" });
+  assert(!escaped.includes("<script>"));
+  assert(escaped.includes("&lt;script&gt;"));
+});
