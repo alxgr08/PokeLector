@@ -1,34 +1,48 @@
-# Creador de Nuzlocke Pokémon
+# PokeLector · Nuzlockes en tiempo real
 
-Web de muertes en tiempo real para PokeLector. Next.js en Vercel + Neon Postgres + Ably (opcional). No necesita Render.
+**[Ver la web en vivo →](https://poke-lector.vercel.app)**
 
-## Arquitectura
+Un **Nuzlocke** es un reto de Pokémon con reglas duras: si un Pokémon se debilita, se considera muerto y ya no puedes usarlo. Jugarlo con amigos es divertido, pero llevar la cuenta de quién perdió qué, cuántas vidas le quedan a cada uno y quién va ganando suele terminar en una hoja de cálculo desordenada.
 
-- **PokeLector (Windows)** detecta la muerte, la guarda en una cola local y la envía con `POST /api/deaths`
-  usando el token que obtiene al vincular la cuenta (`POST /api/device/link`). Cada muerte lleva un `eventId`,
-  así que los reintentos no la duplican.
-- **Vercel** sirve la web y la API (funciones serverless).
-- **Neon** guarda usuarios, programas vinculados y muertes.
-- La web **no consulta sola**: carga los datos al abrirla. Cuando llega una muerte, el servidor la publica en
-  Ably y el navegador la recibe al instante por SSE, sin tocar Vercel ni la base de datos. Con la web cerrada
-  o sin muertes, no se gasta nada.
-- Sin `ABLY_API_KEY`, la web se actualiza al abrirla, al volver a la pestaña o con el botón **Actualizar**.
+Esta web lo resuelve. Cada jugador juega en su emulador (melonDS) con el programa **PokeLector** abierto: cuando uno de sus Pokémon cae, la muerte aparece **al instante** en la web para todo el grupo, sin que nadie tenga que anotarla.
 
-## Local
+## Qué puedes hacer
+
+- **Crear un Nuzlocke** e invitar a tus amigos por su nick, o unirte a uno abierto.
+- **Ver las muertes en vivo** de todos los jugadores, con el Pokémon, la hora y quién fue.
+- **Ver el equipo actual** de cada jugador y exportarlo en formato Showdown.
+- **Seguir la clasificación**: los puntos se ganan avanzando en el juego, venciendo gimnasios, ganando combates entre jugadores y logrando retos; cada muerte resta.
+- **Elegir el modo de juego**: uno serio (lo que muere, muere) o uno más flexible, donde el creador puede devolver una vida.
+- **Conversar en el foro** del reto y **votar para finalizarlo** cuando el grupo decida.
+
+## Cómo funciona, en simple
+
+1. El jugador vincula PokeLector con su cuenta de la web.
+2. Mientras juega, PokeLector detecta cuando un Pokémon muere y lo envía.
+3. La web lo muestra a todos al momento. Si se corta la conexión, la muerte se guarda y se envía después, sin duplicarse.
+
+## Hecho con
+
+Next.js · TypeScript · PostgreSQL (Neon) · Ably para el tiempo real · desplegado en Vercel.
+
+<details>
+<summary><b>Para desarrolladores: ejecutarlo en local y desplegarlo</b></summary>
+
+### Local
 
 ```powershell
 npm install
 $env:ADMIN_NICK="ALX"; npm run dev
 ```
 
-Sin `DATABASE_URL` usa una base PGlite en `.data/`.
+Sin `DATABASE_URL` usa una base PGlite local en `.data/`.
 
-## Despliegue en Vercel
+### Despliegue en Vercel
 
-1. Sube esta carpeta a un repositorio de GitHub e impórtalo en Vercel.
-2. En el proyecto: **Storage → Create Database → Neon**. Rellena `DATABASE_URL`.
-3. En **Settings → Environment Variables** añade `SESSION_SECRET` (aleatoria) y `ADMIN_NICK`.
-   Para avisos al instante, crea una app gratis en ably.com y añade su clave como `ABLY_API_KEY`
-   (API Keys → la clave con permisos *publish* y *subscribe*).
+1. Importa el repositorio en Vercel.
+2. **Storage → Create Database → Neon** y rellena `DATABASE_URL`.
+3. Añade `SESSION_SECRET` (aleatoria) y `ADMIN_NICK`. Para avisos al instante, añade `ABLY_API_KEY` (clave con permisos *publish* y *subscribe*). Sin ella, la web se actualiza al abrirla, al volver a la pestaña o con el botón **Actualizar**.
 4. Despliega y registra primero el nick de administrador.
 5. En PokeLector: **Monitor de muertes → Cuenta web**, con la dirección de la web, el nick y la contraseña.
+
+</details>
