@@ -1,27 +1,27 @@
 # PokeLector · Nuzlockes en tiempo real
 
-**[Ver la web en vivo →](https://poke-lector.vercel.app)**
+**[Abrir la web](https://poke-lector.vercel.app)**
 
-Un **Nuzlocke** es un reto de Pokémon con reglas duras: si un Pokémon se debilita, se considera muerto y ya no puedes usarlo. Jugarlo con amigos es divertido, pero llevar la cuenta de quién perdió qué, cuántas vidas le quedan a cada uno y quién va ganando suele terminar en una hoja de cálculo desordenada.
+El **Nuzlocke** es una forma exigente de jugar Pokémon: cuando un Pokémon se debilita, cuenta como muerto y queda fuera del juego. Hacerlo en grupo es muy entretenido, pero anotar las bajas de cada jugador, las vidas que le quedan y quién lidera la competencia termina casi siempre en un Excel caótico.
 
-Esta web lo resuelve. Cada jugador juega en su emulador (melonDS) con el programa **PokeLector** abierto: cuando uno de sus Pokémon cae, la muerte aparece **al instante** en la web para todo el grupo, sin que nadie tenga que anotarla.
+Esta plataforma se encarga de eso. Cada participante juega en el emulador melonDS con **PokeLector** en segundo plano; en cuanto pierde un Pokémon, la baja se publica **en ese mismo momento** en la web y todo el grupo la ve, sin registrar nada a mano.
 
-## Qué puedes hacer
+## Funciones
 
-- **Crear un Nuzlocke** e invitar a tus amigos por su nick, o unirte a uno abierto.
-- **Ver las muertes en vivo** de todos los jugadores, con el Pokémon, la hora y quién fue.
-- **Ver el equipo actual** de cada jugador y exportarlo en formato Showdown.
-- **Seguir la clasificación**: los puntos se ganan avanzando en el juego, venciendo gimnasios, ganando combates entre jugadores y logrando retos; cada muerte resta.
-- **Elegir el modo de juego**: uno serio (lo que muere, muere) o uno más flexible, donde el creador puede devolver una vida.
-- **Conversar en el foro** del reto y **votar para finalizarlo** cuando el grupo decida.
+- **Armar tu propio Nuzlocke** e invitar a otros por su nick, o sumarte a uno que esté abierto.
+- **Seguir las bajas en tiempo real** de cada participante: qué Pokémon cayó, cuándo y de quién era.
+- **Revisar el equipo actual** de cada jugador y exportarlo para Showdown.
+- **Consultar la tabla de posiciones**: se suman puntos por progresar en la historia, derrotar gimnasios, ganar duelos entre jugadores y cumplir logros; cada baja descuenta.
+- **Definir las reglas**: un modo estricto, donde no hay vuelta atrás, o uno más relajado, en el que el creador puede recuperar una vida.
+- **Hablar en el foro** de cada reto y **votar su cierre** cuando el grupo lo considere.
 
-## Cómo funciona, en simple
+## Cómo funciona
 
-1. El jugador vincula PokeLector con su cuenta de la web.
-2. Mientras juega, PokeLector detecta cuando un Pokémon muere y lo envía.
-3. La web lo muestra a todos al momento. Si se corta la conexión, la muerte se guarda y se envía después, sin duplicarse.
+1. Cada jugador conecta PokeLector con su cuenta.
+2. Durante la partida, PokeLector reconoce cuándo muere un Pokémon y lo reporta.
+3. La web lo refleja para todos al instante. Si se pierde la conexión, la baja queda guardada y se envía más tarde, sin repetirse.
 
-## Hecho con
+## Tecnologías
 
 Next.js · TypeScript · PostgreSQL (Neon) · Ably para el tiempo real · desplegado en Vercel.
 
